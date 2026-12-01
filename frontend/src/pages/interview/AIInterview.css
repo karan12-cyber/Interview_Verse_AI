@@ -97,6 +97,7 @@
 .iv-question-card { padding: 19px 20px; border: 1px solid #e6ebf2; border-radius: 10px; background: #fff; }
 .iv-question-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .iv-question-top .iv-eyebrow { font-size: 9px; }
+.iv-question-category { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; color: #8995a7; font-size: 9px; font-weight: 500; letter-spacing: 0; }
 .iv-question-card h2 { margin: 20px 0 7px; color: var(--iv-navy); font-size: 21px; line-height: 1.4; letter-spacing: -.025em; }
 .iv-question-card > p { margin: 0; font-size: 11px; line-height: 1.6; }
 .iv-answer-card { margin-top: 13px; padding: 17px; }
