@@ -119,12 +119,12 @@ function StudentDashboard() {
             </div>
             <h3 className="dash-mod-title">AI Mock Interview</h3>
             <p className="dash-mod-desc">
-              Practice role-specific technical and behavioral questions evaluated in real-time by AI.
+              Practise sample technical and behavioral questions, then review your answers in a guided demo session.
             </p>
-            <button type="button" className="dash-mod-action-btn">
+            <Link to="/dashboard/interview" className="dash-mod-action-btn">
               <span>Start Session</span>
               <Play size={16} />
-            </button>
+            </Link>
           </motion.div>
 
           <motion.div className="dash-module-card" whileHover={{ y: -4 }}>
