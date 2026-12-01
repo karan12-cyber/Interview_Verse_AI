@@ -4,6 +4,7 @@ import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import StudentDashboard from './pages/student/StudentDashboard';
+import AIInterview from './pages/interview/AIInterview';
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
         {/* Student Dashboard Routes */}
         <Route path="/dashboard" element={<StudentDashboard />} />
         <Route path="/dashboard/*" element={<StudentDashboard />} />
+        <Route path="/dashboard/interview" element={<AIInterview />} />
 
         {/* Catch-all Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
