@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Code2, FileSearch, MessageSquareText } from 'lucide-react';
 
 const ACTIONS = [
-  { title: 'Start AI interview', description: 'Practice role-based questions', to: '/dashboard/interviews', icon: MessageSquareText, tone: 'navy' },
+  { title: 'Start AI interview', description: 'Try the guided demo session', to: '/dashboard/interview', icon: MessageSquareText, tone: 'navy' },
   { title: 'Analyze resume', description: 'Review skills and keywords', to: '/dashboard/resume', icon: FileSearch, tone: 'blue' },
   { title: 'Practice coding', description: 'Work through a challenge', to: '/dashboard/coding', icon: Code2, tone: 'teal' },
 ];
