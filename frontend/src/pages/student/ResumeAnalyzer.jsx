@@ -1,8 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileSearch, LockKeyhole } from 'lucide-react';
 import JobDescriptionForm from '../../components/resume/JobDescriptionForm';
 import ResumeResults from '../../components/resume/ResumeResults';
 import ResumeUpload from '../../components/resume/ResumeUpload';
+import { authService } from '../../services/authService';
+import { dashboardService } from '../../services/dashboardService';
 import { analyzeResume, downloadAnalysisReport, validateResumeFile } from '../../services/resumeService';
 import '../../styles/resume-analyzer.css';
 
@@ -29,7 +31,19 @@ function ResumeAnalyzer() {
   const [analysisRecord, setAnalysisRecord] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
+  const [history, setHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
   const jobTitleRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    dashboardService.getResumes({ page: 1, limit: 5, sortBy: 'date', sortOrder: 'desc' })
+      .then((response) => { if (active) setHistory(response.data.items); })
+      .catch((error) => { if (active) setHistoryError(error.message || 'Resume history could not be loaded.'); })
+      .finally(() => { if (active) setHistoryLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const currentSignature = useMemo(
     () => createInputSignature(file, details, generalReview),
@@ -86,6 +100,18 @@ function ResumeAnalyzer() {
         jobDescription: generalReview ? '' : details.jobDescription,
       });
       setAnalysisRecord({ data: result, signature: currentSignature });
+      if (!authService.getToken()) {
+        setActionMessage('Analysis completed on this device. Sign in with a backend account to save it to your history.');
+      } else {
+        try {
+          const saved = await dashboardService.saveResumeAnalysis({ fileName: file.name, score: result.score });
+          setHistory((current) => [saved.data, ...current].slice(0, 5));
+          setHistoryError('');
+          setActionMessage('Local analysis completed and its file name and estimated score were saved to your account.');
+        } catch {
+          setActionMessage('Analysis completed on this device, but it could not be saved to your account history.');
+        }
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The resume could not be analyzed. Try another file.';
       setFileError(message);
@@ -198,6 +224,25 @@ function ResumeAnalyzer() {
           onAnotherRole={handleAnotherRole}
         />
       )}
+
+      <section className="resume-history" aria-labelledby="resume-history-title">
+        <div className="resume-history__heading">
+          <div><p className="resume-eyebrow">Your account</p><h3 id="resume-history-title">Resume analysis history</h3></div>
+          <span>{history.length} saved</span>
+        </div>
+        {historyError && <p className="resume-history__message" role="alert">{historyError}</p>}
+        {historyLoading ? <p className="resume-history__message" role="status">Loading saved analyses…</p> : history.length ? (
+          <ul className="resume-history__list">
+            {history.map((item) => (
+              <li key={item.id}>
+                <span className="resume-history__file"><strong>{item.fileName}</strong><small>{item.uploadedAt ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(item.uploadedAt)) : 'Date unavailable'} · {item.status}</small></span>
+                <span className="resume-history__score">{typeof item.score === 'number' ? item.score + '/100' : '—'}<small>Estimated</small></span>
+              </li>
+            ))}
+          </ul>
+        ) : !historyError ? <p className="resume-history__message">No saved resume analyses yet.</p> : null}
+        <p className="resume-history__footnote">Only the file name and local estimated score are stored. Resume files and extracted text stay in this browser.</p>
+      </section>
     </div>
   );
 }

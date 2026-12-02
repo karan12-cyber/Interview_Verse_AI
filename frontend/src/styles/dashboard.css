@@ -205,6 +205,24 @@
   opacity: .75;
 }
 
+.dashboard-notice {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  color: #991b1b;
+  background: #fff7f7;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.dashboard-empty-state {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
 .dashboard-sidebar__collapse {
   position: absolute;
   top: 103px;
@@ -1273,4 +1291,115 @@
   .dashboard-sidebar,
   .dashboard-action-card { transition: none; }
   .dashboard-action-card:hover { transform: none; }
+}
+
+.dashboard-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 16px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.dashboard-pagination > div {
+  display: flex;
+  gap: 8px;
+}
+
+.dashboard-pagination button,
+.dashboard-profile-form__actions button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #dbe3ef;
+  border-radius: 7px;
+  color: #1e3a5f;
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dashboard-pagination button:disabled,
+.dashboard-profile-form__actions button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.dashboard-profile-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.dashboard-profile-form label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dashboard-profile-form label > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dashboard-profile-form input,
+.dashboard-profile-form select,
+.dashboard-profile-form textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #dbe3ef;
+  border-radius: 7px;
+  color: #0f172a;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.dashboard-profile-form input:read-only {
+  color: #64748b;
+  background: #f8fafc;
+}
+
+.dashboard-profile-form textarea {
+  resize: vertical;
+}
+
+.dashboard-profile-form__wide,
+.dashboard-profile-form__actions {
+  grid-column: 1 / -1;
+}
+
+.dashboard-profile-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.dashboard-profile-form__actions button {
+  border-color: #2563eb;
+  color: #fff;
+  background: #2563eb;
+}
+
+.dashboard-profile-message {
+  margin: 0 0 15px;
+  color: #166534;
+  font-size: 13px;
+}
+
+@media (max-width: 620px) {
+  .dashboard-profile-form { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-profile-form__wide,
+  .dashboard-profile-form__actions { grid-column: 1; }
 }

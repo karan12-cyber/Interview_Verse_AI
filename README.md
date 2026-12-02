@@ -66,3 +66,7 @@ Visit [http://localhost:5173](http://localhost:5173) in your browser.
 - [System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md)
 - [Database Schema Design](docs/database/SCHEMA_DESIGN.md)
 - [Application Pages & Routes](docs/api/ROUTES_AND_PAGES.md)
+
+## Backend API
+
+See [backend setup, environment variables, auth integration, and endpoint documentation](backend/README.md).

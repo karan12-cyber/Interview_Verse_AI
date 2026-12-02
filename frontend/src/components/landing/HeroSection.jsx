@@ -61,7 +61,7 @@ function HeroSection() {
               <div className="preview__dots">
                 <span /><span /><span />
               </div>
-              <span className="preview__title">Dashboard Overview</span>
+              <span className="preview__title">Sample Dashboard Preview</span>
             </div>
 
             {/* Score row */}

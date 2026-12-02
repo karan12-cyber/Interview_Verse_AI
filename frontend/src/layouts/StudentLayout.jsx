@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from '../components/dashboard/Sidebar';
 import Topbar from '../components/dashboard/Topbar';
+import { dashboardService } from '../services/dashboardService';
 import '../styles/dashboard.css';
 
 const PAGE_TITLES = {
@@ -19,6 +20,7 @@ function StudentLayout() {
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [student, setStudent] = useState(null);
   const pageTitle = PAGE_TITLES[location.pathname] || 'Overview';
 
   useEffect(() => {
@@ -30,6 +32,14 @@ function StudentLayout() {
     };
   }, [isSidebarOpen]);
 
+  useEffect(() => {
+    let active = true;
+    dashboardService.getProfile()
+      .then((response) => { if (active) setStudent(response.data); })
+      .catch(() => { if (active) setStudent(null); });
+    return () => { active = false; };
+  }, []);
+
   return (
     <div className={`dashboard-shell${isSidebarCollapsed ? ' dashboard-shell--collapsed' : ''}`}>
       <Sidebar
@@ -39,9 +49,9 @@ function StudentLayout() {
         onToggleCollapse={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
       />
       <div className="dashboard-main">
-        <Topbar title={pageTitle} onMenuClick={() => setIsSidebarOpen(true)} />
+        <Topbar title={pageTitle} onMenuClick={() => setIsSidebarOpen(true)} student={student} />
         <main className="dashboard-content">
-          <Outlet />
+          <Outlet context={{ student, setStudent }} />
         </main>
       </div>
     </div>

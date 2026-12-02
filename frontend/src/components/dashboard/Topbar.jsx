@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, ChevronDown, Menu, Search } from 'lucide-react';
 
-function Topbar({ title, onMenuClick }) {
+function Topbar({ title, onMenuClick, student }) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const displayName = student?.name || 'Student';
+  const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'ST';
 
   return (
     <header className="dashboard-topbar">
@@ -37,15 +39,15 @@ function Topbar({ title, onMenuClick }) {
             aria-expanded={isProfileOpen}
             aria-haspopup="menu"
           >
-            <span className="dashboard-avatar" aria-hidden="true">AM</span>
-            <span className="dashboard-profile-menu__name"><strong>Alex Morgan</strong><small>Student</small></span>
+            <span className="dashboard-avatar" aria-hidden="true">{initials}</span>
+            <span className="dashboard-profile-menu__name"><strong>{displayName}</strong><small>{student?.targetRole || 'Student'}</small></span>
             <ChevronDown size={15} aria-hidden="true" />
           </button>
           {isProfileOpen && (
             <div className="dashboard-profile-menu__dropdown" role="menu">
               <div className="dashboard-profile-menu__summary">
-                <strong>Alex Morgan</strong>
-                <span>Sample profile</span>
+                <strong>{displayName}</strong>
+                <span>{student?.email || 'Student account'}</span>
               </div>
               <Link to="/dashboard/profile" role="menuitem" onClick={() => setIsProfileOpen(false)}>My profile</Link>
               <Link to="/dashboard/settings" role="menuitem" onClick={() => setIsProfileOpen(false)}>Settings</Link>

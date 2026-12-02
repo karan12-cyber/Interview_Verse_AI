@@ -3,6 +3,8 @@
  * Handles token storage, user session persistence, and API communication.
  */
 
+import { API_BASE_URL } from './apiConfig';
+
 const TOKEN_KEY = 'iv_auth_token';
 const USER_KEY = 'iv_auth_user';
 
@@ -13,7 +15,7 @@ export const authService = {
   async login(email, password, rememberMe = false) {
     try {
       // 1. Attempt to communicate with backend if running
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const apiUrl = API_BASE_URL;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 2000); // 2s quick probe
 
@@ -71,7 +73,7 @@ export const authService = {
    */
   async register(name, email, targetRole, password) {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const apiUrl = API_BASE_URL;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 2000);
 
@@ -117,7 +119,7 @@ export const authService = {
    */
   async verifyOtp(email, otp) {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const apiUrl = API_BASE_URL;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 2000);
 
@@ -173,7 +175,7 @@ export const authService = {
    * Resend OTP code
    */
   async resendOtp(email) {
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+    const apiUrl = API_BASE_URL;
     try {
       await fetch(`${apiUrl}/auth/resend-otp`, {
         method: 'POST',
@@ -222,6 +224,10 @@ export const authService = {
     } catch {
       return null;
     }
+  },
+
+  getToken() {
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '';
   },
 
   /**
