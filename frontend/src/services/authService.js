@@ -1,222 +1,217 @@
 /**
  * InterviewVerse AI — Client Authentication Service
- * Handles token storage, user session persistence, and API communication.
+ * Handles API communication, token storage, and session persistence.
  */
 
-import { API_BASE_URL } from './apiConfig';
 
 const TOKEN_KEY = 'iv_auth_token';
 const USER_KEY = 'iv_auth_user';
+const REMEMBER_KEY = 'iv_remember_me';
+const PENDING_EMAIL_KEY = 'pending_reg_email';
+
+const API_URL = (
+  (import.meta.env && import.meta.env.VITE_API_URL) ||
+  globalThis.__TEST_API_URL__ ||
+  'http://localhost:5000/api'
+).replace(/\/+$/, '');
+
+async function request(path, options = {}) {
+  const { headers = {}, timeoutMs = 10000, ...rest } = options;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(`${API_URL}${path}`, {
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...headers,
+      },
+      signal: controller.signal,
+      ...rest,
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      const error = new Error(data.message || `Request failed (${response.status})`);
+      error.status = response.status;
+      error.data = data;
+      throw error;
+    }
+
+    return data;
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error('Request timed out. Please ensure the backend server is running.');
+    }
+    if (err.status !== undefined) {
+      throw err;
+    }
+    throw new Error('Unable to reach the authentication server. Please ensure the backend is running.');
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 export const authService = {
-  /**
-   * Log in user with email & password
-   */
+  getApiUrl() {
+    return API_URL;
+  },
+
+  getGoogleAuthUrl() {
+    return `${API_URL}/auth/google`;
+  },
+
   async login(email, password, rememberMe = false) {
-    try {
-      // 1. Attempt to communicate with backend if running
-      const apiUrl = API_BASE_URL;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000); // 2s quick probe
-
-      let response;
-      try {
-        response = await fetch(`${apiUrl}/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
-      } catch {
-        // Backend not running or unreachable, fallback to client-side session authentication
-        response = null;
-      }
-
-      if (response && response.ok) {
-        const data = await response.json();
-        this.setSession(data.token, data.user, rememberMe);
-        return { success: true, user: data.user };
-      }
-
-      // If backend returned an error status (e.g. 401 Invalid Credentials)
-      if (response && !response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Invalid email or password.');
-      }
-
-      // 2. Client-side Mock Authentication Fallback
-      if (!email.includes('@') || password.length < 6) {
-        throw new Error('Invalid email or password credentials.');
-      }
-
-      const mockUser = {
-        id: 'usr_' + Date.now(),
-        name: email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-        email: email,
-        role: email.includes('admin') ? 'admin' : 'student',
-        targetRole: 'Full Stack Developer',
-        avatarUrl: null,
-      };
-
-      const mockToken = 'mock_jwt_token_' + btoa(JSON.stringify({ id: mockUser.id, role: mockUser.role, exp: Date.now() + 86400000 }));
-
-      this.setSession(mockToken, mockUser, rememberMe);
-      return { success: true, user: mockUser };
-    } catch (err) {
-      throw err;
-    }
+    const data = await request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, rememberMe }),
+    });
+    this.setSession(data.token, data.user, rememberMe);
+    return { success: true, token: data.token, user: data.user };
   },
 
-  /**
-   * Register new candidate account with OTP verification
-   */
-  async register(name, email, targetRole, password) {
-    try {
-      const apiUrl = API_BASE_URL;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000);
-
-      let response;
-      try {
-        response = await fetch(`${apiUrl}/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, targetRole, password }),
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
-      } catch {
-        response = null;
-      }
-
-      if (response && response.ok) {
-        const data = await response.json();
-        return { success: true, requireOtp: data.requireOtp ?? true, message: data.message };
-      }
-
-      if (response && !response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Registration failed. Please try again.');
-      }
-
-      // Client-side fallback session for OTP flow
-      sessionStorage.setItem('pending_reg_email', email);
-      sessionStorage.setItem('pending_reg_name', name);
-      sessionStorage.setItem('pending_reg_role', targetRole);
-      return {
-        success: true,
-        requireOtp: true,
-        message: `A 6-digit verification code has been dispatched to ${email}`,
-      };
-    } catch (err) {
-      throw err;
-    }
-  },
-
-  /**
-   * Verify registration OTP code
-   */
-  async verifyOtp(email, otp) {
-    try {
-      const apiUrl = API_BASE_URL;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000);
-
-      let response;
-      try {
-        response = await fetch(`${apiUrl}/auth/verify-otp`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, otp }),
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
-      } catch {
-        response = null;
-      }
-
-      if (response && response.ok) {
-        const data = await response.json();
-        if (data.token && data.user) {
-          this.setSession(data.token, data.user, true);
-        }
-        return { success: true, message: 'Account verified successfully!' };
-      }
-
-      if (response && !response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Invalid or expired OTP code.');
-      }
-
-      // Client-side OTP format verification fallback
-      if (!/^\d{6}$/.test(otp.trim())) {
-        throw new Error('Please enter a valid 6-digit numerical OTP code.');
-      }
-
-      const name = sessionStorage.getItem('pending_reg_name') || 'Candidate';
-      const targetRole = sessionStorage.getItem('pending_reg_role') || 'Full Stack Developer';
-      const mockUser = {
-        id: 'usr_' + Date.now(),
+  async register(name, email, targetRole, password, confirmPassword, agreeTerms = true) {
+    const data = await request('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
         name,
         email,
-        role: 'student',
         targetRole,
-      };
-      const mockToken = 'mock_jwt_token_' + btoa(JSON.stringify({ id: mockUser.id, role: mockUser.role, exp: Date.now() + 86400000 }));
-      this.setSession(mockToken, mockUser, true);
-      return { success: true, message: 'Account verified successfully!' };
-    } catch (err) {
-      throw err;
+        password,
+        confirmPassword,
+        agreeTerms,
+      }),
+    });
+
+    sessionStorage.setItem(PENDING_EMAIL_KEY, data.email || email);
+    return {
+      success: true,
+      requireOtp: data.requireOtp ?? true,
+      email: data.email || email,
+      message: data.message,
+      developmentOtp: data.developmentOtp,
+    };
+  },
+
+  async verifyOtp(email, otp) {
+    const data = await request('/auth/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email, otp }),
+    });
+
+    if (data.token && data.user) {
+      this.setSession(data.token, data.user, true);
+    }
+    sessionStorage.removeItem(PENDING_EMAIL_KEY);
+    return {
+      success: true,
+      token: data.token,
+      user: data.user,
+      message: data.message || 'Account verified successfully!',
+    };
+  },
+
+  async resendOtp(email) {
+    const data = await request('/auth/resend-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+    return {
+      success: true,
+      message: data.message || 'A new 6-digit verification code has been sent.',
+      developmentOtp: data.developmentOtp,
+    };
+  },
+
+  async forgotPassword(email) {
+    const data = await request('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+    return {
+      success: true,
+      message: data.message,
+    };
+  },
+
+  async resetPassword(token, password, confirmPassword) {
+    const data = await request(`/auth/reset-password/${encodeURIComponent(token)}`, {
+      method: 'POST',
+      body: JSON.stringify({ password, confirmPassword }),
+    });
+    return {
+      success: true,
+      message: data.message,
+    };
+  },
+
+  async getMe(token = this.getToken()) {
+    if (!token) {
+      throw new Error('No access token available.');
+    }
+    const data = await request('/auth/me', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    return data.user;
+  },
+
+  async refreshAccessToken() {
+    const data = await request('/auth/refresh', {
+      method: 'POST',
+    });
+    const rememberMe = this.isRememberMe();
+    this.setSession(data.token, data.user, rememberMe);
+    return { token: data.token, user: data.user };
+  },
+
+  async completeOAuthLogin(token) {
+    const user = await this.getMe(token);
+    this.setSession(token, user, true);
+    return { token, user };
+  },
+
+  async logout() {
+    try {
+      await request('/auth/logout', {
+        method: 'POST',
+      });
+    } catch {
+      // Clear local session even if backend is temporarily unreachable
+    } finally {
+      this.clearSession();
     }
   },
 
-  /**
-   * Resend OTP code
-   */
-  async resendOtp(email) {
-    const apiUrl = API_BASE_URL;
-    try {
-      await fetch(`${apiUrl}/auth/resend-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      }).catch(() => null);
-    } catch {}
-    return { success: true, message: 'A new 6-digit verification code has been sent.' };
-  },
-
-  /**
-   * Google OAuth login handler
-   */
-  async loginWithGoogle() {
-    const mockUser = {
-      id: 'usr_google_' + Date.now(),
-      name: 'Google Candidate',
-      email: 'candidate@gmail.com',
-      role: 'student',
-      targetRole: 'Software Engineer',
-      avatarUrl: null,
-    };
-    const mockToken = 'mock_google_jwt_token_' + Date.now();
-    this.setSession(mockToken, mockUser, true);
-    return { success: true, user: mockUser };
-  },
-
-  /**
-   * Save session tokens
-   */
-  setSession(token, user, rememberMe) {
+  setSession(token, user, rememberMe = false) {
+    this.clearSession();
     const storage = rememberMe ? localStorage : sessionStorage;
     storage.setItem(TOKEN_KEY, token);
     storage.setItem(USER_KEY, JSON.stringify(user));
-    localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    storage.setItem(REMEMBER_KEY, rememberMe ? 'true' : 'false');
   },
 
-  /**
-   * Retrieve active session user
-   */
+  clearSession() {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(REMEMBER_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(REMEMBER_KEY);
+  },
+
+  getToken() {
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || null;
+  },
+
+  isRememberMe() {
+    return (localStorage.getItem(REMEMBER_KEY) || sessionStorage.getItem(REMEMBER_KEY)) === 'true';
+  },
+
   getCurrentUser() {
     try {
       const userStr = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
@@ -226,24 +221,7 @@ export const authService = {
     }
   },
 
-  getToken() {
-    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '';
-  },
-
-  /**
-   * Check if user is authenticated
-   */
   isAuthenticated() {
-    return Boolean(localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY));
-  },
-
-  /**
-   * Log out user
-   */
-  logout() {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    sessionStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(USER_KEY);
+    return Boolean(this.getToken());
   },
 };

@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import {
   Award,
-  BarChart3,
   Bot,
   Brain,
   Code2,
@@ -11,27 +10,18 @@ import {
   LogOut,
   Play,
   TrendingUp,
-  User,
 } from 'lucide-react';
-import { authService } from '../../services/authService';
+import { logoutUser } from '../../store/authSlice';
 import './StudentDashboard.css';
 
 function StudentDashboard() {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
+  const dispatch = useDispatch();
+  const { user } = useSelector((state) => state.auth);
 
-  useEffect(() => {
-    const currentUser = authService.getCurrentUser();
-    if (!currentUser && !authService.isAuthenticated()) {
-      navigate('/login');
-    } else {
-      setUser(currentUser || { name: 'Candidate', email: 'student@example.com', targetRole: 'Software Engineer' });
-    }
-  }, [navigate]);
-
-  const handleLogout = () => {
-    authService.logout();
-    navigate('/login');
+  const handleLogout = async () => {
+    await dispatch(logoutUser());
+    navigate('/login', { replace: true });
   };
 
   return (

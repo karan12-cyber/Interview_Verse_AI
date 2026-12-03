@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
@@ -15,10 +16,14 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { authService } from '../../services/authService';
+import { completeGoogleOAuth, loginUser } from '../../store/authSlice';
 import './LoginPage.css';
 
 function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const dispatch = useDispatch();
+  const { isAuthenticated, isInitialized } = useSelector((state) => state.auth);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -27,11 +32,42 @@ function LoginPage() {
     rememberMe: false,
   });
 
+  const initialOauthError = new URLSearchParams(location.search).get('error') || '';
+
   const [showPassword, setShowPassword] = useState(false);
   const [formErrors, setFormErrors] = useState({});
-  const [authError, setAuthError] = useState('');
+  const [authError, setAuthError] = useState(initialOauthError);
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+
+  useEffect(() => {
+    if (location.hash && location.hash.includes('token=')) {
+      const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+      const token = hashParams.get('token');
+      if (token) {
+        Promise.resolve().then(() => setIsGoogleLoading(true));
+        dispatch(completeGoogleOAuth(token))
+          .unwrap()
+          .then(() => {
+            navigate('/dashboard', { replace: true });
+          })
+          .catch((err) => {
+            setAuthError(err?.message || 'Google sign in failed. Please try again.');
+          })
+          .finally(() => {
+            setIsGoogleLoading(false);
+          });
+      }
+    }
+  }, [dispatch, location.hash, navigate]);
+
+  useEffect(() => {
+    if (isInitialized && isAuthenticated) {
+      const destination = location.state?.from?.pathname || '/dashboard';
+      navigate(destination, { replace: true });
+    }
+  }, [isAuthenticated, isInitialized, location.state, navigate]);
 
   // Validation
   const validateForm = () => {
@@ -65,6 +101,7 @@ function LoginPage() {
       setFormErrors((prev) => ({ ...prev, [name]: '' }));
     }
     if (authError) setAuthError('');
+    if (unverifiedEmail) setUnverifiedEmail('');
   };
 
   // Submit Handler
@@ -74,35 +111,33 @@ function LoginPage() {
 
     setIsLoading(true);
     setAuthError('');
+    setUnverifiedEmail('');
 
     try {
-      const result = await authService.login(
-        formData.email.trim(),
-        formData.password,
-        formData.rememberMe
-      );
-      if (result.success) {
-        navigate('/dashboard');
-      }
+      await dispatch(
+        loginUser({
+          email: formData.email.trim(),
+          password: formData.password,
+          rememberMe: formData.rememberMe,
+        })
+      ).unwrap();
+      const destination = location.state?.from?.pathname || '/dashboard';
+      navigate(destination, { replace: true });
     } catch (err) {
-      setAuthError(err.message || 'Unable to sign in. Please check your credentials.');
+      setAuthError(err?.message || 'Unable to sign in. Please check your credentials.');
+      if (err?.requireOtp) {
+        setUnverifiedEmail(err.email || formData.email.trim());
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
   // Google OAuth Handler
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = () => {
     setIsGoogleLoading(true);
     setAuthError('');
-    try {
-      await authService.loginWithGoogle();
-      navigate('/dashboard');
-    } catch {
-      setAuthError('Google sign in failed. Please try again.');
-    } finally {
-      setIsGoogleLoading(false);
-    }
+    window.location.assign(authService.getGoogleAuthUrl());
   };
 
   return (
@@ -243,6 +278,17 @@ function LoginPage() {
                   exit={{ opacity: 0, height: 0 }}
                 >
                   <span>{authError}</span>
+                  {unverifiedEmail && (
+                    <div style={{ marginTop: '0.45rem' }}>
+                      <Link
+                        to="/verify-otp"
+                        state={{ email: unverifiedEmail }}
+                        className="login-forgot-link"
+                      >
+                        Verify your email with OTP →
+                      </Link>
+                    </div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

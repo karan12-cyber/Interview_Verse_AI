@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, CheckCircle2, Mail } from 'lucide-react';
+import { authService } from '../../services/authService';
 import './LoginPage.css';
 
 function ForgotPasswordPage() {
@@ -10,19 +11,24 @@ function ForgotPasswordPage() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email.trim() || !email.includes('@')) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email.trim() || !emailRegex.test(email.trim())) {
       setError('Please provide a valid registered email address.');
       return;
     }
     setError('');
     setIsLoading(true);
 
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await authService.forgotPassword(email.trim());
       setIsSubmitted(true);
-    }, 600);
+    } catch (err) {
+      setError(err.message || 'Unable to send reset instructions. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

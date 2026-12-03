@@ -2,14 +2,16 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "InterviewVerse AI API service",
-  "main": "src/server.js",
+  "main": "index.js",
   "engines": {
     "node": ">=18"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
-    "test": "node test/api.test.js"
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "db:verify": "node scripts/verifyDatabase.js",
+    "test": "node --test tests/*.test.js",
+    "test:dashboard-api": "node test/api.test.js"
   },
   "keywords": ["interviewverse", "api"],
   "author": "",
@@ -18,13 +20,19 @@
   "dependencies": {
     "axios": "^1.21.1",
     "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.12.1"
+    "mongoose": "^9.12.1",
+    "nodemailer": "^10.6.2",
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0"
   },
   "devDependencies": {
+    "mongodb-memory-server": "^11.4.0",
     "nodemon": "^3.1.14"
   }
 }

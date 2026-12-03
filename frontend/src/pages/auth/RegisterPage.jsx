@@ -147,14 +147,19 @@ function RegisterPage() {
         formData.name.trim(),
         formData.email.trim(),
         formData.targetRole,
-        formData.password
+        formData.password,
+        formData.confirmPassword,
+        formData.agreeTerms
       );
 
       if (result.success) {
-        setSuccessMessage(result.message || 'Verification code sent to your email.');
-        setStep('otp');
-        setResendTimer(30);
-        setCanResend(false);
+        navigate('/verify-otp', {
+          state: {
+            email: result.email || formData.email.trim(),
+            message: result.message || 'Verification code sent to your email.',
+            developmentOtp: result.developmentOtp,
+          },
+        });
       }
     } catch (err) {
       setServerError(err.message || 'Registration failed. Please try again.');
@@ -573,6 +578,12 @@ function RegisterPage() {
                     Already have an account?{' '}
                     <Link to="/login" className="register-footer-link">
                       Sign In
+                    </Link>
+                  </p>
+                  <p className="register-footer-text">
+                    Already received a verification code?{' '}
+                    <Link to="/verify-otp" className="register-footer-link">
+                      Verify email
                     </Link>
                   </p>
                 </div>
