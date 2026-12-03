@@ -19,7 +19,6 @@ function Dashboard() {
   const [overview, setOverview] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -28,8 +27,6 @@ function Dashboard() {
       const [overviewResult, analyticsResult] = results;
       if (overviewResult.status === 'fulfilled') setOverview(overviewResult.value.data);
       if (analyticsResult.status === 'fulfilled') setAnalytics(analyticsResult.value.data);
-      const failed = results.find((result) => result.status === 'rejected');
-      if (failed) setError(failed.reason?.message || 'Dashboard information could not be loaded.');
       setLoading(false);
     });
     return () => { active = false; };
@@ -54,8 +51,6 @@ function Dashboard() {
         </div>
         <span className="dashboard-demo-chip">{loading ? 'Loading account data' : overview ? 'Live account data' : 'Account data unavailable'}</span>
       </section>
-
-      {error && <p className="dashboard-notice dashboard-notice--error" role="alert">{error} Check that you are signed in with an active account and the API is running.</p>}
 
       <section className="dashboard-stat-grid" aria-label="Your progress statistics" aria-busy={loading}>
         {cards.map((stat, index) => (
