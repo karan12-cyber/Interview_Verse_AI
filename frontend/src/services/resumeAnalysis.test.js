@@ -29,7 +29,7 @@ test('accepts PDF and DOCX resumes up to the configured size', () => {
 test('rejects missing, empty, oversized, and unsupported files', () => {
   assert.equal(validateResumeFile(null).valid, false);
   assert.match(validateResumeFile(makeFile('empty.pdf', 0)).error, /empty/i);
-  assert.match(validateResumeFile(makeFile('large.docx', MAX_RESUME_SIZE + 1)).error, /10 MB/i);
+  assert.match(validateResumeFile(makeFile('large.docx', MAX_RESUME_SIZE + 1)).error, /5 MB/i);
   assert.match(validateResumeFile(makeFile('resume.doc', 1024)).error, /PDF or DOCX/i);
 });
 

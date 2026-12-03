@@ -6,10 +6,11 @@ const cookieParser = require('cookie-parser');
 const { connectDB } = require('./config/db');
 const { passport, configurePassport, isGoogleOAuthConfigured } = require('./config/passport');
 const authRoutes = require('./routes/authRoutes');
+const resumeRoutes = require('./src/routes/resumeRoutes');
 
 const app = express();
 
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+const allowedOrigins = (process.env.FRONTEND_URL || process.env.CORS_ORIGIN || 'http://localhost:5173')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -45,6 +46,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/resume', resumeRoutes);
 
 app.use((err, _req, res, _next) => {
   const status = err.status || 500;

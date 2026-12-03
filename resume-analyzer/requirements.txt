@@ -1,0 +1,26 @@
+# Compatible with the Python 3.11+ project environment.
+numpy>=1.26,<3
+pandas>=2.2,<4
+scikit-learn>=1.7,<2
+nltk>=3.9,<4
+sentence-transformers>=6,<7
+
+# API and future MongoDB integration
+fastapi>=0.115,<1
+python-multipart>=0.0.20,<1
+pypdf>=5,<8
+python-docx>=1.1,<2
+uvicorn[standard]>=0.30,<1
+pymongo[srv]>=4.10,<5
+python-dotenv>=1,<2
+
+# Development and API checks
+pytest>=8,<10
+httpx>=0.27,<1
+
+# EDA notebook and visualizations
+matplotlib>=3.8,<4
+seaborn>=0.13.2,<1
+ipykernel>=7,<8
+nbformat>=5.10,<6
+nbclient>=0.10,<1

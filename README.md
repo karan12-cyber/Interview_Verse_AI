@@ -70,3 +70,25 @@ Visit [http://localhost:5173](http://localhost:5173) in your browser.
 ## Backend API
 
 See [backend setup, environment variables, auth integration, and endpoint documentation](backend/README.md).
+
+## Running the Resume Analyzer
+
+The analyzer page needs the frontend, Node API, MongoDB, and private Python service. Starting Vite alone only starts the UI; it cannot process an upload.
+
+1. Start MongoDB and configure `backend/.env` using `backend/.env.example`. Set `MONGODB_URI`, the JWT secret used by your auth service, and a strong `RESUME_ANALYZER_SERVICE_TOKEN`.
+2. Copy `resume-analyzer/.env.example` to `resume-analyzer/.env` and set the same `RESUME_ANALYZER_SERVICE_TOKEN` value.
+3. In three terminals, run:
+
+```powershell
+# Terminal 1: private analyzer
+cd resume-analyzer
+.\.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+
+# Terminal 2: Node API (from the repository root)
+npm run dev --prefix backend
+
+# Terminal 3: frontend (from the repository root)
+npm run dev --prefix frontend
+```
+
+Check `http://127.0.0.1:8000/health` and `http://localhost:5000/api/health` before analyzing a resume. Sign in through the Node API and use the returned access token; resume analysis requires a valid JWT signed with the configured `JWT_SECRET`.

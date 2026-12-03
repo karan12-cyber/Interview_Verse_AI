@@ -36,7 +36,13 @@ function LoginPage() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [formErrors, setFormErrors] = useState({});
-  const [authError, setAuthError] = useState(initialOauthError);
+  const [authError, setAuthError] = useState(initialOauthError || (
+    location.state?.sessionExpired
+      ? 'Your session expired. Sign in again to continue your resume analysis.'
+      : location.state?.signInRequired
+        ? 'Sign in with your account to analyze and save resumes.'
+        : ''
+  ));
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -149,7 +155,7 @@ function LoginPage() {
     >
       <div className="login-wrapper">
         {/* =========================================
-            LEFT SECTION — Branding & Introduction
+            LEFT SECTION â€” Branding & Introduction
             ========================================= */}
         <motion.div
           className="login-brand-panel"
@@ -244,7 +250,7 @@ function LoginPage() {
         </motion.div>
 
         {/* =========================================
-            RIGHT SECTION — Login Form Card
+            RIGHT SECTION â€” Login Form Card
             ========================================= */}
         <motion.div
           className="login-form-panel"
@@ -285,7 +291,7 @@ function LoginPage() {
                         state={{ email: unverifiedEmail }}
                         className="login-forgot-link"
                       >
-                        Verify your email with OTP →
+                        Verify your email with OTP â†’
                       </Link>
                     </div>
                   )}

@@ -8,7 +8,22 @@ function errorHandler(error, req, res, next) {
   let message = error.message || 'An unexpected error occurred.';
   let details = error.details;
 
-  if (error.name === 'ValidationError') {
+  if (error.name === 'MulterError' && error.code === 'LIMIT_FILE_SIZE') {
+    statusCode = 413;
+    code = 'UPLOAD_TOO_LARGE';
+    message = 'Resume file exceeds the upload size limit.';
+    details = undefined;
+  } else if (error.name === 'MulterError' && error.code === 'LIMIT_UNEXPECTED_FILE') {
+    statusCode = 422;
+    code = 'UNEXPECTED_UPLOAD_FIELD';
+    message = 'Upload exactly one resume using the "resume" field.';
+    details = undefined;
+  } else if (error.name === 'MulterError') {
+    statusCode = 413;
+    code = 'UPLOAD_LIMIT_EXCEEDED';
+    message = 'Resume upload contains too many fields or exceeds a request limit.';
+    details = undefined;
+  } else if (error.name === 'ValidationError') {
     statusCode = 422;
     code = 'VALIDATION_ERROR';
     details = Object.values(error.errors).map((item) => ({ field: item.path, message: item.message }));

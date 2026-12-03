@@ -2,8 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
+const http = require('node:http');
 
 process.env.JWT_SECRET = 'interviewverse-test-secret';
+process.env.RESUME_ANALYZER_SERVICE_TOKEN ||= 'resume-analyzer-test-service-token';
+process.env.RESUME_MAX_UPLOAD_BYTES ||= String(1024 * 1024);
+const useRealResumeAnalyzer = process.env.RESUME_ANALYZER_E2E === '1';
 
 const app = require('../src/app');
 const User = require('../src/models/User');
@@ -56,6 +60,9 @@ const state = {
   ownedFindFilters: [],
   aggregateFilters: [],
 };
+
+const upstreamCapture = { requests: 0, authorization: null, body: Buffer.alloc(0) };
+let analyzerStubServer;
 
 function sameId(left, right) {
   return String(left) === String(right);
@@ -195,10 +202,21 @@ replace(ResumeAnalysis, 'countDocuments', (filter = {}) => Promise.resolve(state
   return (!filter.userId || sameId(item.userId, filter.userId)) && (!filter.status || item.status === filter.status);
 }).length));
 replace(ResumeAnalysis, 'create', async (value) => {
-  const record = { ...value, _id: 'r-created', createdAt: now };
+  const record = { ...value, _id: new mongoose.Types.ObjectId(), createdAt: now, updatedAt: now };
   state.createdResumeRecords.push(record);
   state.resumes.push(record);
   return record;
+});
+replace(ResumeAnalysis, 'findOne', (filter = {}) => {
+  if (filter.userId) state.ownedFindFilters.push(filter.userId);
+  const record = state.resumes.find((item) => sameId(item._id, filter._id) && sameId(item.userId, filter.userId)) || null;
+  return makeQuery(record);
+});
+replace(ResumeAnalysis, 'findOneAndDelete', async (filter = {}) => {
+  if (filter.userId) state.ownedFindFilters.push(filter.userId);
+  const index = state.resumes.findIndex((item) => sameId(item._id, filter._id) && sameId(item.userId, filter.userId));
+  if (index < 0) return null;
+  return state.resumes.splice(index, 1)[0];
 });
 replace(CodingSubmission, 'find', (filter = {}) => {
   if (filter.userId) state.ownedFindFilters.push(filter.userId);
@@ -212,6 +230,54 @@ replace(CodingProblem, 'countDocuments', (filter = {}) => Promise.resolve(state.
 let server;
 let baseUrl;
 test.before(async () => {
+  if (useRealResumeAnalyzer) {
+    if (!process.env.RESUME_ANALYZER_URL || !process.env.RESUME_ANALYZER_SERVICE_TOKEN) {
+      throw new Error('Set RESUME_ANALYZER_URL and RESUME_ANALYZER_SERVICE_TOKEN for the real analyzer workflow test.');
+    }
+  } else {
+    analyzerStubServer = http.createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (chunk) => chunks.push(chunk));
+      req.on('end', () => {
+        upstreamCapture.requests += 1;
+        upstreamCapture.authorization = req.headers['x-resume-service-token'];
+        upstreamCapture.body = Buffer.concat(chunks);
+        res.writeHead(upstreamCapture.authorization === process.env.RESUME_ANALYZER_SERVICE_TOKEN ? 200 : 401, {
+          'Content-Type': 'application/json',
+        });
+        res.end(JSON.stringify({
+          status: 'ok',
+          scores: {
+            resume_quality: {
+              value: 75,
+              checks: [{ key: 'contact', label: 'Contact information', found: true, weight: 20 }],
+            },
+            job_match: { value: 50, matched_skill_count: 1, required_skill_count: 2 },
+            skill_readiness: { value: 0, practical_evidence_count: 0, required_skill_count: 2 },
+            compatibility_score: null,
+            compatibility_score_reason: 'No pair model exists.',
+            ats_score_proxy: { value: 42.5 },
+            semantic_similarity: { value: 0.65 },
+          },
+          resume_category: { value: 'Data Science' },
+          skills: {
+            resume_detected: [{ skill: 'SQL', evidence: 'SQL' }],
+            job_description_detected: [{ skill: 'SQL', evidence: 'SQL' }, { skill: 'Excel', evidence: 'Excel' }],
+            matched: [{ skill: 'SQL', resume_evidence: 'SQL', job_description_evidence: 'SQL' }],
+            missing_from_resume: [{ skill: 'Excel', job_description_evidence: 'Excel' }],
+            resume_only: [],
+            dictionary: { id: 'test-dictionary', term_count: 2, verification_status: 'Test fixture.', method: 'Literal phrase test.' },
+          },
+          evidence: { strengths: [], improvement_suggestions: [] },
+          model_availability: { ats_score_proxy: true, semantic_similarity: true, resume_category: true, skill_dictionary: true },
+          warnings: [],
+          input_summary: { resume_characters: 80, job_description_characters: 50 },
+        }));
+      });
+    });
+    await new Promise((resolve) => analyzerStubServer.listen(0, '127.0.0.1', resolve));
+    process.env.RESUME_ANALYZER_URL = 'http://127.0.0.1:' + analyzerStubServer.address().port;
+  }
   await new Promise((resolve) => {
     server = app.listen(0, '127.0.0.1', resolve);
   });
@@ -221,12 +287,16 @@ test.before(async () => {
 test.after(async () => {
   server.closeAllConnections?.();
   await new Promise((resolve) => server.close(resolve));
+  if (analyzerStubServer) {
+    analyzerStubServer.closeAllConnections?.();
+    await new Promise((resolve) => analyzerStubServer.close(resolve));
+  }
   restorers.reverse().forEach((restore) => restore());
 });
 
 async function request(path, options = {}) {
   const headers = new Headers(options.headers || {});
-  if (Object.prototype.hasOwnProperty.call(options, 'body') && typeof options.body !== 'string') {
+  if (Object.prototype.hasOwnProperty.call(options, 'body') && typeof options.body !== 'string' && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
     options = { ...options, body: JSON.stringify(options.body) };
   }
@@ -368,6 +438,133 @@ test('resume history omits file URLs and new history records use the authenticat
 
   const invalid = await request('/api/dashboard/resumes', authorized({ method: 'POST', body: { fileName: 'bad.pdf', score: 120 } }));
   assert.equal(invalid.status, 422);
+});
+
+function resumeUploadForm({ filename = 'test-resume.pdf', content = Buffer.from('%PDF-1.7\nTEST RESUME'), mime = 'application/pdf', jobDescription = 'SQL and Excel required.' } = {}) {
+  const form = new FormData();
+  form.append('resume', new Blob([content], { type: mime }), filename);
+  if (jobDescription !== null) form.append('jobDescription', jobDescription);
+  return form;
+}
+
+function endToEndResumeForm() {
+  if (!useRealResumeAnalyzer) return resumeUploadForm();
+  const fixturePath = require('node:path').resolve(__dirname, '..', '..', 'resume-analyzer', 'tests', 'fixtures', 'resume_test_fixture.docx');
+  const fixture = require('node:fs').readFileSync(fixturePath);
+  return resumeUploadForm({
+    filename: 'synthetic-test-resume.docx',
+    content: fixture,
+    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    jobDescription: 'This test role requires communication, SQL, Excel, and problem solving.',
+  });
+}
+
+test('resume analysis authenticates, forwards a bounded upload, and stores only owner-scoped analysis output', async () => {
+  const beforeRequests = upstreamCapture.requests;
+  const result = await request('/api/resume/analyze?userId=' + otherStudentId, authorized({
+    method: 'POST',
+    body: endToEndResumeForm(),
+  }));
+  assert.equal(result.status, 201, JSON.stringify(result.body));
+  assert.equal(upstreamCapture.requests, beforeRequests + (useRealResumeAnalyzer ? 0 : 1));
+
+  const created = state.createdResumeRecords.at(-1);
+  assert.equal(String(created.userId), studentId);
+  assert.equal(created.status, 'completed');
+  assert.equal(created.score, null);
+  assert.equal(created.scoreSource, 'none');
+  if (useRealResumeAnalyzer) {
+    assert.equal(typeof created.resumeQualityScore, 'number');
+    assert.ok(created.resumeQualityScore >= 0 && created.resumeQualityScore <= 100);
+    assert.equal(typeof created.jobMatchScore, 'number');
+    assert.ok(created.jobMatchScore >= 0 && created.jobMatchScore <= 100);
+    assert.equal(typeof created.skillReadinessScore, 'number');
+    assert.ok(created.skillReadinessScore >= 0 && created.skillReadinessScore <= 100);
+    assert.equal(typeof created.targetSkillCount, 'number');
+    assert.equal(typeof created.practicalEvidenceSkillCount, 'number');
+  } else {
+    assert.equal(created.resumeQualityScore, 75);
+    assert.equal(created.jobMatchScore, 50);
+    assert.equal(created.skillReadinessScore, 0);
+    assert.equal(created.targetSkillCount, 2);
+    assert.equal(created.practicalEvidenceSkillCount, 0);
+  }
+  assert.equal(typeof created.atsScoreProxy, 'number');
+  assert.equal(typeof created.semanticSimilarity, 'number');
+  assert.equal(created.resumeText, undefined);
+  assert.equal(created.jobDescription, undefined);
+  assert.equal(created.filePath, undefined);
+  assert.ok(created.matchedSkills.includes(useRealResumeAnalyzer ? 'communication' : 'SQL'));
+  assert.equal(String(result.body.data.id), String(created._id));
+  assert.equal(result.body.data.analysis.scores.compatibility_score, null);
+  assert.equal(result.body.data.analysis.scores.resume_quality.value, created.resumeQualityScore);
+  assert.equal(result.body.data.analysis.scores.job_match.value, created.jobMatchScore);
+  assert.equal(result.body.data.analysis.scores.skill_readiness.value, created.skillReadinessScore);
+  assert.equal(JSON.stringify(result.body).includes('TEST RESUME'), false);
+
+  if (!useRealResumeAnalyzer) {
+    assert.equal(upstreamCapture.authorization, process.env.RESUME_ANALYZER_SERVICE_TOKEN);
+    assert.equal(upstreamCapture.body.includes(Buffer.from('job_description')), true);
+    assert.equal(upstreamCapture.body.includes(Buffer.from('SQL and Excel required.')), true);
+    assert.equal(upstreamCapture.body.includes(Buffer.from('test-resume.pdf')), true);
+  }
+
+  state.ownedFindFilters.length = 0;
+  const history = await request('/api/resume/history?page=1&limit=10', authorized());
+  assert.equal(history.status, 200);
+  assert.equal(history.body.data.items.some((item) => item.id === String(created._id)), true);
+  assert.equal(history.body.data.items.some((item) => item.fileName === 'private-cv.pdf'), false);
+  assert.ok(state.ownedFindFilters.every((id) => sameId(id, studentId)));
+
+  const detail = await request('/api/resume/' + String(created._id), authorized());
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.data.atsScoreProxy, created.atsScoreProxy);
+  assert.equal(detail.body.data.resumeQualityScore, created.resumeQualityScore);
+  assert.equal(detail.body.data.jobMatchScore, created.jobMatchScore);
+  assert.equal(detail.body.data.skillReadinessScore, created.skillReadinessScore);
+  assert.equal(JSON.stringify(detail.body).includes('TEST RESUME'), false);
+
+  const privateId = new mongoose.Types.ObjectId();
+  const privateRecord = { _id: privateId, userId: otherStudentId, fileName: 'private-analysis.docx', status: 'completed', createdAt: now };
+  state.resumes.push(privateRecord);
+  const privateDetail = await request('/api/resume/' + String(privateId), authorized());
+  const privateDelete = await request('/api/resume/' + String(privateId), authorized({ method: 'DELETE' }));
+  assert.equal(privateDetail.status, 404);
+  assert.equal(privateDelete.status, 404);
+  assert.equal(state.resumes.some((item) => sameId(item._id, privateId)), true);
+
+  const deleted = await request('/api/resume/' + String(created._id), authorized({ method: 'DELETE' }));
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.body.data.deleted, true);
+  assert.equal(state.resumes.some((item) => sameId(item._id, created._id)), false);
+});
+
+test('resume analysis rejects unauthenticated, invalid, missing, and oversized uploads before forwarding', async () => {
+  const beforeRequests = upstreamCapture.requests;
+  const unauthenticated = await request('/api/resume/analyze', { method: 'POST', body: resumeUploadForm() });
+  const unsupported = await request('/api/resume/analyze', authorized({
+    method: 'POST',
+    body: resumeUploadForm({ filename: 'resume.txt', content: Buffer.from('plain text'), mime: 'text/plain' }),
+  }));
+  const signatureMismatch = await request('/api/resume/analyze', authorized({
+    method: 'POST',
+    body: resumeUploadForm({ content: Buffer.from('not a PDF') }),
+  }));
+  const missingJob = await request('/api/resume/analyze', authorized({
+    method: 'POST',
+    body: resumeUploadForm({ jobDescription: null }),
+  }));
+  const tooLarge = await request('/api/resume/analyze', authorized({
+    method: 'POST',
+    body: resumeUploadForm({ content: Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(Number(process.env.RESUME_MAX_UPLOAD_BYTES) + 1)]) }),
+  }));
+
+  assert.equal(unauthenticated.status, 401);
+  assert.equal(unsupported.status, 415);
+  assert.equal(signatureMismatch.status, 415);
+  assert.equal(missingJob.status, 422);
+  assert.equal(tooLarge.status, 413);
+  assert.equal(upstreamCapture.requests, beforeRequests);
 });
 
 test('analytics returns score trends and skill progress from stored evaluations', async () => {

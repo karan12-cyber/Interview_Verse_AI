@@ -1,60 +1,106 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { FileSearch, LockKeyhole } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, FileSearch, LockKeyhole, Trash2 } from 'lucide-react';
 import JobDescriptionForm from '../../components/resume/JobDescriptionForm';
 import ResumeResults from '../../components/resume/ResumeResults';
 import ResumeUpload from '../../components/resume/ResumeUpload';
 import { authService } from '../../services/authService';
-import { dashboardService } from '../../services/dashboardService';
-import { analyzeResume, downloadAnalysisReport, validateResumeFile } from '../../services/resumeService';
+import {
+  analyzeResume,
+  deleteResumeAnalysis,
+  downloadAnalysisReport,
+  getResumeAnalysis,
+  getResumeAnalysisHistory,
+  validateResumeFile,
+} from '../../services/resumeService';
 import '../../styles/resume-analyzer.css';
 
-const INITIAL_DETAILS = {
-  jobTitle: '',
-  companyName: '',
-  jobDescription: '',
-};
+const HISTORY_LIMIT = 10;
+const MAX_JOB_DESCRIPTION_CHARACTERS = 100_000;
 
-function createInputSignature(file, details, generalReview) {
+function createInputSignature(file, jobDescription) {
   return JSON.stringify({
     file: file ? [file.name, file.size, file.lastModified] : null,
-    jobTitle: details.jobTitle.trim(),
-    companyName: details.companyName.trim(),
-    jobDescription: generalReview ? '' : details.jobDescription.trim(),
+    jobDescription: jobDescription.trim(),
   });
 }
 
+function formatDate(value) {
+  if (!value) return 'Date unavailable';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? 'Date unavailable'
+    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
+}
+
+function formatScore(value) {
+  return typeof value === 'number' ? `${Number(value.toFixed(2)).toString()}/100` : 'N/A';
+}
+
 function ResumeAnalyzer() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState('');
-  const [details, setDetails] = useState(INITIAL_DETAILS);
-  const [generalReview, setGeneralReview] = useState(false);
+  const [jobDescription, setJobDescription] = useState('');
+  const [jobDescriptionError, setJobDescriptionError] = useState('');
+  const [requestError, setRequestError] = useState('');
   const [analysisRecord, setAnalysisRecord] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
-  const jobTitleRef = useRef(null);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyPagination, setHistoryPagination] = useState({ page: 1, limit: HISTORY_LIMIT, total: 0, pages: 0 });
+  const [historyRevision, setHistoryRevision] = useState(0);
+  const [historyBusyId, setHistoryBusyId] = useState('');
+  const jobDescriptionRef = useRef(null);
+  const jobDescriptionSectionRef = useRef(null);
+
+  const redirectForAuthentication = useCallback(() => {
+    const hadToken = Boolean(authService.getToken());
+    authService.logout();
+    navigate('/login', {
+      replace: true,
+      state: hadToken ? { sessionExpired: true, from: location.pathname } : { signInRequired: true, from: location.pathname },
+    });
+  }, [location.pathname, navigate]);
+
+  const handleUnauthorized = useCallback((error) => {
+    if (error?.status !== 401) return false;
+    redirectForAuthentication();
+    return true;
+  }, [redirectForAuthentication]);
 
   useEffect(() => {
     let active = true;
-    dashboardService.getResumes({ page: 1, limit: 5, sortBy: 'date', sortOrder: 'desc' })
-      .then((response) => { if (active) setHistory(response.data.items); })
-      .catch((error) => { if (active) setHistoryError(error.message || 'Resume history could not be loaded.'); })
+    getResumeAnalysisHistory({ page: historyPage, limit: HISTORY_LIMIT })
+      .then((response) => {
+        if (!active) return;
+        setHistory(response.items || []);
+        setHistoryPagination(response.pagination || { page: historyPage, limit: HISTORY_LIMIT, total: 0, pages: 0 });
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (handleUnauthorized(error)) return;
+        setHistoryError(error.message || 'Resume analysis history could not be loaded.');
+      })
       .finally(() => { if (active) setHistoryLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [historyPage, historyRevision, handleUnauthorized]);
 
   const currentSignature = useMemo(
-    () => createInputSignature(file, details, generalReview),
-    [file, details, generalReview],
+    () => createInputSignature(file, jobDescription),
+    [file, jobDescription],
   );
   const analysis = analysisRecord?.data || null;
-  const isStale = Boolean(analysisRecord && analysisRecord.signature !== currentSignature);
+  const isStale = Boolean(analysisRecord?.signature && analysisRecord.signature !== currentSignature);
 
   const handleFileSelect = (selectedFile) => {
     const validation = validateResumeFile(selectedFile);
     setActionMessage('');
+    setRequestError('');
     if (!validation.valid) {
       setFile(null);
       setFileError(validation.error);
@@ -64,104 +110,115 @@ function ResumeAnalyzer() {
     setFileError('');
   };
 
-  const handleDetailsChange = (event) => {
-    const { name, value } = event.target;
-    setDetails((previous) => ({ ...previous, [name]: value }));
-    setActionMessage('');
-  };
-
-  const handleGeneralReviewChange = (checked) => {
-    setGeneralReview(checked);
-    if (checked) setDetails((previous) => ({ ...previous, jobDescription: '' }));
+  const handleJobDescriptionChange = (event) => {
+    setJobDescription(event.target.value);
+    setJobDescriptionError('');
+    setRequestError('');
     setActionMessage('');
   };
 
   const handleAnalyze = async (event) => {
     event?.preventDefault();
     setActionMessage('');
+    setRequestError('');
+    setFileError('');
+    setJobDescriptionError('');
+
     if (!file) {
-      setFileError('Choose a resume file before starting the analysis.');
+      setFileError('Choose a PDF or DOCX resume before starting the analysis.');
       return;
     }
-
     const validation = validateResumeFile(file);
     if (!validation.valid) {
       setFileError(validation.error);
       return;
     }
+    if (!jobDescription.trim()) {
+      setJobDescriptionError('Add the job description to analyze resume and role signals.');
+      jobDescriptionRef.current?.focus();
+      return;
+    }
+    if (jobDescription.length > MAX_JOB_DESCRIPTION_CHARACTERS) {
+      setJobDescriptionError(`The job description must be ${MAX_JOB_DESCRIPTION_CHARACTERS.toLocaleString()} characters or fewer.`);
+      return;
+    }
+    if (!authService.getToken()) {
+      redirectForAuthentication();
+      return;
+    }
 
     setIsAnalyzing(true);
-    setFileError('');
     try {
-      const result = await analyzeResume({
-        file,
-        jobTitle: details.jobTitle,
-        companyName: details.companyName,
-        jobDescription: generalReview ? '' : details.jobDescription,
-      });
+      const result = await analyzeResume({ file, jobDescription });
       setAnalysisRecord({ data: result, signature: currentSignature });
-      if (!authService.getToken()) {
-        setActionMessage('Analysis completed on this device. Sign in with a backend account to save it to your history.');
-      } else {
-        try {
-          const saved = await dashboardService.saveResumeAnalysis({ fileName: file.name, score: result.score });
-          setHistory((current) => [saved.data, ...current].slice(0, 5));
-          setHistoryError('');
-          setActionMessage('Local analysis completed and its file name and estimated score were saved to your account.');
-        } catch {
-          setActionMessage('Analysis completed on this device, but it could not be saved to your account history.');
-        }
-      }
+      setHistoryLoading(true);
+      setHistoryError('');
+      setHistoryPage(1);
+      setHistoryRevision((revision) => revision + 1);
+      setActionMessage('Analysis complete. The result and safe summary signals were saved to your account history.');
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'The resume could not be analyzed. Try another file.';
-      setFileError(message);
+      if (!handleUnauthorized(error)) setRequestError(error.message || 'The resume could not be analyzed. Try again.');
     } finally {
       setIsAnalyzing(false);
     }
   };
 
+  const handleHistoryView = async (item) => {
+    setHistoryBusyId(item.id);
+    setHistoryError('');
+    try {
+      const result = await getResumeAnalysis(item.id);
+      setAnalysisRecord({ data: result, signature: null });
+      setActionMessage('Saved analysis loaded from your account history.');
+      setRequestError('');
+      document.getElementById('resume-results-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      if (!handleUnauthorized(error)) setHistoryError(error.message || 'This saved analysis could not be loaded.');
+    } finally {
+      setHistoryBusyId('');
+    }
+  };
+
+  const handleHistoryDelete = async (item) => {
+    setHistoryBusyId(item.id);
+    setHistoryError('');
+    try {
+      await deleteResumeAnalysis(item.id);
+      setHistory((items) => items.filter((entry) => entry.id !== item.id));
+      setHistoryPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
+      if (history.length === 1 && historyPage > 1) {
+        setHistoryLoading(true);
+        setHistoryPage((page) => page - 1);
+      }
+      if (analysisRecord?.data.id === item.id) setAnalysisRecord(null);
+    } catch (error) {
+      if (!handleUnauthorized(error)) setHistoryError(error.message || 'This saved analysis could not be deleted.');
+    } finally {
+      setHistoryBusyId('');
+    }
+  };
+
   const handleClear = () => {
-    setFile(null);
-    setFileError('');
-    setDetails(INITIAL_DETAILS);
-    setGeneralReview(false);
     setAnalysisRecord(null);
     setActionMessage('');
+    setRequestError('');
   };
 
   const handleCopySuggestions = async () => {
-    const text = [
-      'Resume improvement suggestions',
-      ...analysis.improvements.map((item) => '- ' + item),
-      '',
-      'Recommendations',
-      ...analysis.recommendations.map((item) => '- ' + item),
-    ].join('\n');
-
+    const content = analysis.improvementSuggestions
+      .map((item) => `- ${item.suggestion || item.skill}`)
+      .join('\n');
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.setAttribute('readonly', '');
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        const copied = document.execCommand('copy');
-        textarea.remove();
-        if (!copied) throw new Error('Clipboard access is unavailable.');
-      }
+      await navigator.clipboard.writeText(content);
       setActionMessage('Suggestions copied to the clipboard.');
     } catch {
-      setActionMessage('Could not copy automatically. Select and copy the suggestions from the report.');
+      setActionMessage('Clipboard access is unavailable. Use Download report to save the full analysis.');
     }
   };
 
   const handleAnotherRole = () => {
-    document.getElementById('resume-job-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    jobTitleRef.current?.focus({ preventScroll: true });
+    jobDescriptionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    jobDescriptionRef.current?.focus({ preventScroll: true });
   };
 
   return (
@@ -172,10 +229,10 @@ function ResumeAnalyzer() {
           <div>
             <p className="resume-eyebrow">Career toolkit</p>
             <h2>AI Resume Analyzer</h2>
-            <p>Analyze your resume, identify skill gaps, and improve your chances of passing ATS screening.</p>
+            <p>Review model signals, compare detected skills, and get evidence-based suggestions for a target role.</p>
           </div>
         </div>
-        <span className="resume-local-badge"><LockKeyhole size={14} /> Local processing</span>
+        <span className="resume-local-badge"><LockKeyhole size={14} /> Private analysis</span>
       </header>
 
       <form className="resume-analyzer__form" onSubmit={handleAnalyze} noValidate>
@@ -190,25 +247,27 @@ function ResumeAnalyzer() {
             setActionMessage('');
           }}
         />
-        <JobDescriptionForm
-          details={details}
-          onChange={handleDetailsChange}
-          generalReview={generalReview}
-          onGeneralReviewChange={handleGeneralReviewChange}
-          jobTitleRef={jobTitleRef}
-          isWorking={isAnalyzing}
-        />
+        <div ref={jobDescriptionSectionRef}>
+          <JobDescriptionForm
+            value={jobDescription}
+            onChange={handleJobDescriptionChange}
+            error={jobDescriptionError}
+            isWorking={isAnalyzing}
+            inputRef={jobDescriptionRef}
+          />
+        </div>
       </form>
 
+      {requestError && <p className="resume-request-error" role="alert">{requestError}</p>}
       <p className="resume-local-disclaimer">
         <LockKeyhole size={14} aria-hidden="true" />
-        Resume and job-description text are processed in this browser. The demo uses rule-based checks; no file is uploaded and no AI service is connected.
+        The private analyzer processes your upload in memory. It stores the file name and analysis signals in your account history, not the resume, extracted text, or job description.
       </p>
 
       {isAnalyzing && (
         <div className="resume-processing" role="status" aria-live="polite">
           <span className="resume-spinner" aria-hidden="true" />
-          <div><strong>Reading resume text locally</strong><span>Extracting content and checking the selected sections and skills.</span></div>
+          <div><strong>Analyzing resume</strong><span>Uploading the document and waiting for the configured models. The first analysis may take longer while models load.</span></div>
         </div>
       )}
 
@@ -217,7 +276,8 @@ function ResumeAnalyzer() {
           analysis={analysis}
           isStale={isStale}
           actionMessage={actionMessage}
-          onReanalyze={handleAnalyze}
+          canReanalyze={Boolean(file)}
+          onReanalyze={() => handleAnalyze()}
           onDownload={() => downloadAnalysisReport(analysis)}
           onClear={handleClear}
           onCopy={handleCopySuggestions}
@@ -228,20 +288,71 @@ function ResumeAnalyzer() {
       <section className="resume-history" aria-labelledby="resume-history-title">
         <div className="resume-history__heading">
           <div><p className="resume-eyebrow">Your account</p><h3 id="resume-history-title">Resume analysis history</h3></div>
-          <span>{history.length} saved</span>
+          <span>{historyPagination.total} saved</span>
         </div>
+        <p className="resume-history__footnote">Saved analyses contain result signals and the uploaded file name. Resume files and job descriptions are not stored.</p>
         {historyError && <p className="resume-history__message" role="alert">{historyError}</p>}
         {historyLoading ? <p className="resume-history__message" role="status">Loading saved analyses…</p> : history.length ? (
-          <ul className="resume-history__list">
-            {history.map((item) => (
-              <li key={item.id}>
-                <span className="resume-history__file"><strong>{item.fileName}</strong><small>{item.uploadedAt ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(item.uploadedAt)) : 'Date unavailable'} · {item.status}</small></span>
-                <span className="resume-history__score">{typeof item.score === 'number' ? item.score + '/100' : '—'}<small>Estimated</small></span>
-              </li>
-            ))}
-          </ul>
-        ) : !historyError ? <p className="resume-history__message">No saved resume analyses yet.</p> : null}
-        <p className="resume-history__footnote">Only the file name and local estimated score are stored. Resume files and extracted text stay in this browser.</p>
+          <>
+            <ul className="resume-history__list">
+              {history.map((item) => (
+                <li key={item.id}>
+                  <span className="resume-history__file">
+                    <strong>{item.fileName}</strong>
+                    <small>{formatDate(item.uploadedAt)} &middot; {item.status}</small>
+                  </span>
+                  <span className="resume-history__scores" aria-label="Saved analysis scores">
+                    <span><small>Resume quality</small><strong>{formatScore(item.resumeQualityScore)}</strong></span>
+                    <span><small>Job match</small><strong>{formatScore(item.jobMatchScore)}</strong></span>
+                    <span><small>Skill readiness</small><strong>{formatScore(item.skillReadinessScore)}</strong></span>
+                  </span>
+                  <div className="resume-history__actions">
+                    <button
+                      type="button"
+                      className="resume-button resume-button--secondary"
+                      onClick={() => handleHistoryView(item)}
+                      disabled={Boolean(historyBusyId)}
+                      aria-label={`View analysis for ${item.fileName}`}
+                    >
+                      {historyBusyId === item.id ? 'Loading…' : 'View'}
+                    </button>
+                    <button
+                      type="button"
+                      className="resume-icon-button resume-icon-button--danger"
+                      onClick={() => handleHistoryDelete(item)}
+                      disabled={Boolean(historyBusyId)}
+                      aria-label={`Delete analysis for ${item.fileName}`}
+                      title="Delete saved analysis"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {historyPagination.pages > 1 && (
+              <div className="resume-history__pagination" aria-label="Resume analysis history pages">
+                <button
+                  type="button"
+                  className="resume-button resume-button--secondary"
+                  onClick={() => { setHistoryLoading(true); setHistoryError(''); setHistoryPage((page) => Math.max(1, page - 1)); }}
+                  disabled={historyPage <= 1 || historyLoading}
+                >
+                  <ChevronLeft size={16} /> Previous
+                </button>
+                <span>Page {historyPage} of {historyPagination.pages}</span>
+                <button
+                  type="button"
+                  className="resume-button resume-button--secondary"
+                  onClick={() => { setHistoryLoading(true); setHistoryError(''); setHistoryPage((page) => Math.min(historyPagination.pages, page + 1)); }}
+                  disabled={historyPage >= historyPagination.pages || historyLoading}
+                >
+                  Next <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+          </>
+        ) : !historyError ? <p className="resume-history__message">No saved analyses yet. Your completed reports will appear here.</p> : null}
       </section>
     </div>
   );

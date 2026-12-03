@@ -1,0 +1,38 @@
+# Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+/.matplotlib/
+/.ipython/
+/.jupyter/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Private datasets and generated data
+/data/raw/*
+!/data/raw/.gitkeep
+/data/processed/*
+!/data/processed/.gitkeep
+
+# Model artifacts (keep code in src/models/ tracked)
+/models/*
+!/models/.gitkeep
+
+# Reports include redacted sample previews from local resumes
+/reports/dataset_inspection.json
+/reports/dataset_inspection.md
+/reports/semantic_match_results.csv
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,4 +1,4 @@
-export const MAX_RESUME_SIZE = 10 * 1024 * 1024;
+export const MAX_RESUME_SIZE = 5 * 1024 * 1024;
 
 const ACCEPTED_MIME_TYPES = {
   pdf: ['application/pdf'],
@@ -72,7 +72,7 @@ function scorePart(label, score, maximum, reason) {
 export function validateResumeFile(file) {
   if (!file) return { valid: false, error: 'Choose a resume file before starting the analysis.' };
   if (file.size <= 0) return { valid: false, error: 'This file is empty. Choose a resume with content.' };
-  if (file.size > MAX_RESUME_SIZE) return { valid: false, error: 'The file is larger than 10 MB. Choose a smaller resume.' };
+  if (file.size > MAX_RESUME_SIZE) return { valid: false, error: 'The file is larger than 5 MB. Choose a smaller resume.' };
 
   const extension = file.name?.split('.').pop()?.toLowerCase();
   if (!['pdf', 'docx'].includes(extension)) {

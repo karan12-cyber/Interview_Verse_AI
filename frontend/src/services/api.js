@@ -29,10 +29,36 @@ export async function apiRequest(path, options = {}) {
     throw new ApiError('The API could not be reached. Check the server connection and try again.', 0, 'NETWORK_ERROR');
   }
 
-  const payload = await response.json().catch(() => null);
+  const contentType = response.headers.get('content-type') || '';
+  const responseText = await response.text();
+  let payload = null;
+  if (responseText) {
+    try {
+      payload = JSON.parse(responseText);
+    } catch {
+      payload = null;
+    }
+  }
   if (!response.ok) {
     const error = payload?.error || {};
-    throw new ApiError(error.message || payload?.message || 'The request could not be completed.', response.status, error.code, error.details);
+    const fallbackMessage = contentType.includes('application/json')
+      ? `The request failed with HTTP ${response.status}.`
+      : response.status >= 500
+        ? 'The backend API could not be reached. Start the Node API and private Resume Analyzer service, then retry.'
+        : `The API returned an unreadable response (HTTP ${response.status}). Check the API URL and route.`;
+    throw new ApiError(
+      error.message || payload?.message || payload?.detail || fallbackMessage,
+      response.status,
+      error.code || payload?.code,
+      error.details,
+    );
+  }
+  if (!payload || typeof payload !== 'object') {
+    throw new ApiError(
+      'The API returned an invalid response. Check that VITE_API_URL points to the backend API.',
+      response.status,
+      'INVALID_API_RESPONSE',
+    );
   }
   return payload;
 }

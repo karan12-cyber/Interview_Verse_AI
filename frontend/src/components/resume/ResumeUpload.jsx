@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { FileText, RotateCcw, Trash2, UploadCloud } from 'lucide-react';
+import { MAX_RESUME_SIZE } from '../../services/resumeAnalysis';
 
 function formatFileSize(bytes) {
   if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
@@ -22,17 +23,19 @@ function ResumeUpload({ file, error, disabled, onFileSelect, onRemove }) {
         <div>
           <p className="resume-eyebrow">Step 1</p>
           <h3 id="resume-upload-title">Your resume</h3>
-          <p>Choose a text-based PDF or DOCX file, up to 10 MB.</p>
+          <p>Choose a PDF or DOCX file, up to {Math.round(MAX_RESUME_SIZE / (1024 * 1024))} MB.</p>
         </div>
         <span className="resume-step-icon" aria-hidden="true"><FileText size={19} /></span>
       </div>
 
       <input
         ref={inputRef}
+        id="resume-file-input"
         className="resume-file-input"
         type="file"
         accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         aria-label="Choose a PDF or DOCX resume"
+        aria-describedby={error ? 'resume-file-error resume-file-privacy' : 'resume-file-privacy'}
         disabled={disabled}
         onChange={(event) => {
           const selected = event.target.files?.[0];
@@ -46,7 +49,7 @@ function ResumeUpload({ file, error, disabled, onFileSelect, onRemove }) {
           <span className="resume-selected-file__icon" aria-hidden="true"><FileText size={21} /></span>
           <div className="resume-selected-file__details">
             <strong title={file.name}>{file.name}</strong>
-            <span>{formatFileSize(file.size)} · {file.name.split('.').pop().toUpperCase()} · Selected locally</span>
+            <span>{formatFileSize(file.size)} &middot; {file.name.split('.').pop().toUpperCase()} &middot; Ready to analyze</span>
           </div>
           <button
             type="button"
@@ -85,7 +88,7 @@ function ResumeUpload({ file, error, disabled, onFileSelect, onRemove }) {
         >
           <span className="resume-dropzone__icon" aria-hidden="true"><UploadCloud size={23} /></span>
           <strong>Drag your resume here</strong>
-          <span>PDF or DOCX · Maximum file size 10 MB</span>
+          <span>PDF or DOCX &middot; Maximum file size {Math.round(MAX_RESUME_SIZE / (1024 * 1024))} MB</span>
           <button
             type="button"
             className="resume-button resume-button--secondary resume-browse-button"
@@ -97,10 +100,10 @@ function ResumeUpload({ file, error, disabled, onFileSelect, onRemove }) {
         </div>
       )}
 
-      <p className="resume-privacy-note">
-        Your file is processed in this browser and is not uploaded to a server.
+      <p className="resume-privacy-note" id="resume-file-privacy">
+        The private analyzer processes the upload in memory. The original file and extracted text are not saved.
       </p>
-      {error && <p className="resume-form-error" role="alert">{error}</p>}
+      {error && <p className="resume-form-error" id="resume-file-error" role="alert">{error}</p>}
     </section>
   );
 }

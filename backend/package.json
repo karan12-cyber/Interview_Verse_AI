@@ -11,9 +11,13 @@
     "dev": "nodemon index.js",
     "db:verify": "node scripts/verifyDatabase.js",
     "test": "node --test tests/*.test.js",
-    "test:dashboard-api": "node test/api.test.js"
+    "test:dashboard-api": "node test/api.test.js",
+    "test:resume-e2e": "node test/resume-e2e.js"
   },
-  "keywords": ["interviewverse", "api"],
+  "keywords": [
+    "interviewverse",
+    "api"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
@@ -29,7 +33,9 @@
     "mongoose": "^9.12.1",
     "nodemailer": "^10.6.2",
     "passport": "^0.7.0",
-    "passport-google-oauth20": "^2.0.0"
+    "passport-google-oauth20": "^2.0.0",
+    "form-data": "^4.0.6",
+    "multer": "^2.5.0"
   },
   "devDependencies": {
     "mongodb-memory-server": "^11.4.0",

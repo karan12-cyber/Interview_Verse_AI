@@ -1,82 +1,44 @@
 import { BriefcaseBusiness, Sparkles } from 'lucide-react';
 
-function JobDescriptionForm({
-  details,
-  onChange,
-  generalReview,
-  onGeneralReviewChange,
-  jobTitleRef,
-  isWorking,
-}) {
+const MAX_JOB_DESCRIPTION_CHARACTERS = 100_000;
+
+function JobDescriptionForm({ value, onChange, error, isWorking, inputRef }) {
   return (
     <section className="resume-card resume-job-card" aria-labelledby="resume-job-title">
       <div className="resume-card__heading">
         <div>
-          <p className="resume-eyebrow">Step 2 · Optional</p>
-          <h3 id="resume-job-title">Choose a role to target</h3>
-          <p>Add a job description to compare its skill terms with your resume.</p>
+          <p className="resume-eyebrow">Step 2 · Required</p>
+          <h3 id="resume-job-title">Target job description</h3>
+          <p>Compare the resume with this role using the configured analysis models and skill dictionary.</p>
         </div>
         <span className="resume-step-icon resume-step-icon--violet" aria-hidden="true"><BriefcaseBusiness size={19} /></span>
       </div>
 
-      <div className="resume-form-grid">
-        <label className="resume-field">
-          <span>Job title <span className="resume-field__optional">Optional</span></span>
-          <input
-            ref={jobTitleRef}
-            type="text"
-            name="jobTitle"
-            value={details.jobTitle}
-            onChange={onChange}
-            placeholder="e.g. Frontend Developer"
-            maxLength={100}
-            disabled={isWorking}
-          />
-        </label>
-        <label className="resume-field">
-          <span>Company <span className="resume-field__optional">Optional</span></span>
-          <input
-            type="text"
-            name="companyName"
-            value={details.companyName}
-            onChange={onChange}
-            placeholder="e.g. Acme Inc."
-            maxLength={100}
-            disabled={isWorking}
-          />
-        </label>
-      </div>
-
-      <label className="resume-field resume-field--description">
-        <span>Job description <span className="resume-field__optional">Optional</span></span>
+      <label className="resume-field resume-field--description" htmlFor="resume-job-description">
+        <span>Job description <span className="resume-field__required">Required</span></span>
         <textarea
+          ref={inputRef}
+          id="resume-job-description"
           name="jobDescription"
-          value={details.jobDescription}
+          value={value}
           onChange={onChange}
-          placeholder="Paste the job description to see which listed skills match. The text is analyzed locally."
-          rows={7}
-          maxLength={12000}
-          disabled={isWorking || generalReview}
-        />
-        <span className="resume-field__hint">{details.jobDescription.length.toLocaleString()} / 12,000 characters</span>
-      </label>
-
-      <label className="resume-general-option">
-        <input
-          type="checkbox"
-          checked={generalReview}
-          onChange={(event) => onGeneralReviewChange(event.target.checked)}
+          placeholder="Paste the job description, including responsibilities and required skills."
+          rows={9}
+          maxLength={MAX_JOB_DESCRIPTION_CHARACTERS}
           disabled={isWorking}
+          required
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'resume-job-description-hint resume-job-description-error' : 'resume-job-description-hint'}
         />
-        <span>
-          <strong>Run a general resume review</strong>
-          <small>Skip job-description matching and review general content signals.</small>
+        <span className="resume-field__hint" id="resume-job-description-hint">
+          {value.length.toLocaleString()} / {MAX_JOB_DESCRIPTION_CHARACTERS.toLocaleString()} characters
         </span>
+        {error && <span className="resume-form-error" id="resume-job-description-error" role="alert">{error}</span>}
       </label>
 
       <div className="resume-analysis-note">
         <Sparkles size={16} aria-hidden="true" />
-        <p><strong>Transparent demo analysis.</strong> This page uses local text extraction and rule-based checks. No AI model or backend is connected.</p>
+        <p><strong>Scores are separate.</strong> Resume Quality checks resume sections, Job Match compares listed skill phrases, and Skill Readiness checks for those skills in Projects or Experience. Text matches do not prove proficiency or predict hiring.</p>
       </div>
 
       <button className="resume-button resume-button--primary resume-analyze-button" type="submit" disabled={isWorking}>

@@ -30,15 +30,17 @@ The server defaults to port `5000`. Use `npm start --prefix backend` outside dev
 | `MONGODB_URI` | MongoDB connection string |
 | `JWT_SECRET` | The same signing secret used by the authentication service |
 | `CORS_ORIGIN` | Allowed frontend origin(s), comma separated |
+| `RESUME_ANALYZER_URL` | Private FastAPI base URL; defaults to `http://127.0.0.1:8000` |
+| `RESUME_ANALYZER_SERVICE_TOKEN` | Shared private service token; must match the Python service setting |
+| `RESUME_ANALYZER_TIMEOUT_MS` | FastAPI request timeout; defaults to `180000` (1,000–300,000 ms accepted) |
+| `RESUME_MAX_UPLOAD_BYTES` | Maximum PDF/DOCX upload size; defaults to `5242880` bytes |
 | `VITE_API_URL` | Frontend API base URL, including `/api` |
 
 Do not commit `.env`. The example file contains placeholders only.
 
 ## Authentication contract
 
-Authentication is handled by a separate team. This API does not implement login, registration, OTP, or password routes. All `/api/dashboard/*` routes require `Authorization: Bearer <token>`. The middleware verifies the JWT using `JWT_SECRET`, accepts a user identifier in `sub`, `userId`, `id`, or `_id`, and loads an active student from MongoDB. It uses `backend/src/models/User.js` as the shared user schema. The auth implementation should use the same collection/schema and token contract. Password hashes and OTP fields are excluded from normal reads.
-
-The current frontend auth service still has demo-token fallbacks. Those tokens are intentionally rejected by the API; dashboard data is available after the auth work returns a valid backend-signed JWT.
+The Node API entry point (`backend/index.js`) serves the authentication routes in `backend/routes/authRoutes.js` and mounts the resume-analysis routes on the same port. Login and OTP verification return access tokens signed with `JWT_SECRET`. Resume routes require `Authorization: Bearer <token>`; their middleware verifies the JWT, loads an active student from MongoDB, and scopes each analysis to that student. The auth and resume services share the `users` collection and `backend/src/models/User.js` schema. Password hashes and OTP fields are excluded from normal reads.
 
 ## API routes
 
@@ -54,7 +56,11 @@ Successful responses have the shape `{ "success": true, "message": "...", "data"
 | `PUT` | `/api/dashboard/profile` | Student JWT | Update name, target role, education, experience level, location, and bio. Role, email, status, and password cannot be changed. |
 | `GET` | `/api/dashboard/interviews?page=1&limit=20&sortBy=date&sortOrder=desc` | Student JWT | Paginated, sorted interview history. |
 | `GET` | `/api/dashboard/resumes?page=1&limit=20&sortBy=date&sortOrder=desc` | Student JWT | Paginated resume history; no private file URLs are returned. |
-| `POST` | `/api/dashboard/resumes` | Student JWT | Save the local analyzer's file name and estimated score to the student's history. No file is uploaded. |
+| `POST` | `/api/dashboard/resumes` | Student JWT | Legacy metadata-only resume history endpoint. |
+| `POST` | `/api/resume/analyze` | Student JWT | Upload one PDF/DOCX and a `jobDescription` multipart field; forwards the file privately to FastAPI and stores analysis metadata/results. |
+| `GET` | `/api/resume/history?page=1&limit=10` | Student JWT | Paginated analysis history scoped to the authenticated student. |
+| `GET` | `/api/resume/:id` | Student JWT | Read one owned analysis; other users' records return `404`. |
+| `DELETE` | `/api/resume/:id` | Student JWT | Delete one owned analysis history record. |
 | `GET` | `/api/dashboard/analytics` | Student JWT | Interview score trends, score history, available skill scores, and activity totals. |
 | `GET` | `/api/dashboard/activity?limit=20` | Student JWT | Recent stored interview, resume, and coding activity. |
 | `GET` | `/api/health` | Public | API and MongoDB connection state. |
@@ -101,9 +107,11 @@ Example overview response when no activity exists:
 
 ## Data and current module limits
 
-The `User` schema is the shared auth integration point. Interviews, resume analyses, coding submissions, contacts, newsletter subscribers, and coding problems use their own Mongoose models and indexed user references where appropriate. Activity is built from those records; it has no duplicate activity collection.
+The `User` schema is the shared auth integration point. Interviews, resume analyses, coding submissions, contacts, newsletter subscribers, and coding problems use their own Mongoose models and indexed user references where appropriate. Activity is built from those records; it has no duplicate activity collection. Resume routes reuse the existing student JWT middleware and set `userId` from `req.user`; client-supplied user identifiers are ignored.
 
-Interview creation/evaluation and coding submission modules do not yet write records, so their dashboard values remain zero until those modules are connected. Resume analysis currently runs in the browser. Only its file name and explicitly local estimated score are saved; resume files, extracted text, and private URLs are not sent to the API. A saved client score is not used as an interview evaluation score.
+Interview creation/evaluation and coding submission modules do not yet write records, so their dashboard values remain zero until those modules are connected. Resume uploads are held in memory with a 5 MiB limit and PDF/DOCX signature checks, sent to the private FastAPI service, and not written to disk or MongoDB. MongoDB stores only the safe file name, score signals, explicit skill phrases/evidence, and owner reference; it does not store the resume, extracted text, or job description. The legacy generic `score` remains null for analyzer records: an ATS proxy is not treated as a compatibility score or hiring probability. The Python endpoint requires the shared service token and should only be bound to loopback or a private service network.
+
+Resume analysis stores three separate indicators: `resumeQualityScore` is a weighted text-only check of contact details and common resume sections; `jobMatchScore` is the percentage of supported job-description skill phrases also found in the resume; and `skillReadinessScore` is the percentage of those job skill phrases found inside Projects or Experience sections. Job match and skill readiness are unavailable when no supported skill phrases are detected in the job description. These scores do not measure proficiency or hiring probability and are never combined into the generic dashboard score or ATS proxy.
 
 The landing page currently has no contact or newsletter form, so the public submission endpoints are ready for the UI when those forms are added. The landing-page dashboard previews remain illustrative UI content.
 
@@ -111,11 +119,14 @@ The public submission limiter is in-process and keyed by request IP. A multi-ins
 
 ## Tests and builds
 
-Run backend endpoint tests (mocked model calls; no live MongoDB needed):
+Run the authentication tests and the mocked dashboard/resume API suite:
 
 ```bash
 npm test --prefix backend
+npm run test:dashboard-api --prefix backend
 ```
+
+The dashboard/resume API suite uses in-memory Mongoose model doubles and a local FastAPI-shaped test server; it does not need live MongoDB. `npm run test:resume-e2e --prefix backend` starts the local FastAPI service on loopback, uploads a synthetic DOCX through Express, and verifies model inference plus persisted, owner-scoped history using an isolated temporary MongoDB database. This requires `resume-analyzer/.venv`, local model artifacts, and local MongoDB; it does not use the application's configured database.
 
 Build the frontend:
 
