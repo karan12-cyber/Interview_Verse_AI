@@ -39,7 +39,9 @@ function Topbar({ title, onMenuClick, student }) {
             aria-expanded={isProfileOpen}
             aria-haspopup="menu"
           >
-            <span className="dashboard-avatar" aria-hidden="true">{initials}</span>
+            <span className="dashboard-avatar" aria-hidden="true">
+              {student?.avatarUrl ? <img src={student.avatarUrl} alt="" /> : initials}
+            </span>
             <span className="dashboard-profile-menu__name"><strong>{displayName}</strong><small>{student?.targetRole || 'Student'}</small></span>
             <ChevronDown size={15} aria-hidden="true" />
           </button>

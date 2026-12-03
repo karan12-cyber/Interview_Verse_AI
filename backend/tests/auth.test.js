@@ -12,6 +12,7 @@ process.env.SHOW_OTP_ON_PAGE = 'false';
 
 const { app } = require('../index');
 const User = require('../models/User');
+const { generateAccessToken } = require('../services/tokenService');
 const emailService = require('../services/emailService');
 const { upsertGoogleUser } = require('../config/passport');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
@@ -327,6 +328,125 @@ test('TEST 8, 9, 13, 14: Login, wrong password rejection, refresh rotation, /me 
     cookie: refreshed.cookie,
   });
   assert.equal(refreshAfterLogout.res.status, 401);
+});
+
+test('authenticated profile API returns and persists only the current user profile fields', async () => {
+  const user = await User.create({
+    name: 'Profile Owner',
+    email: 'profile-owner@example.com',
+    avatarUrl: 'https://example.com/profile-owner.jpg',
+    role: 'student',
+    isVerified: true,
+    status: 'active',
+  });
+  const otherUser = await User.create({
+    name: 'Other Account',
+    email: 'other-profile@example.com',
+    role: 'student',
+    isVerified: true,
+    status: 'active',
+  });
+  const token = generateAccessToken(user);
+
+  const initialProfile = await api('/api/auth/me', { token });
+  assert.equal(initialProfile.res.status, 200);
+  assert.equal(initialProfile.data.user.name, 'Profile Owner');
+  assert.equal(initialProfile.data.user.email, 'profile-owner@example.com');
+  assert.equal(initialProfile.data.user.targetRole, 'Full Stack Developer');
+  assert.equal(initialProfile.data.user.education, '');
+  assert.equal(initialProfile.data.user.avatarUrl, 'https://example.com/profile-owner.jpg');
+
+  const update = await api('/api/auth/me/profile', {
+    method: 'PUT',
+    token,
+    body: {
+      name: 'Updated Profile Owner',
+      targetRole: 'Backend Engineer',
+      education: 'Computer Science',
+      experienceLevel: 'entry',
+      location: 'Pune',
+      bio: 'Building web applications.',
+    },
+  });
+  assert.equal(update.res.status, 200);
+  assert.equal(update.data.user.name, 'Updated Profile Owner');
+  assert.equal(update.data.user.education, 'Computer Science');
+  assert.equal(update.data.user.location, 'Pune');
+
+  const persisted = await User.findById(user._id);
+  assert.equal(persisted.bio, 'Building web applications.');
+  assert.equal(persisted.experienceLevel, 'entry');
+  const refreshedProfile = await api('/api/auth/me', { token });
+  assert.equal(refreshedProfile.data.user.name, 'Updated Profile Owner');
+  assert.equal(refreshedProfile.data.user.bio, 'Building web applications.');
+
+  const forbidden = await api('/api/auth/me/profile', {
+    method: 'PUT',
+    token,
+    body: { email: 'changed@example.com' },
+  });
+  assert.equal(forbidden.res.status, 422);
+  assert.equal((await User.findById(user._id)).email, 'profile-owner@example.com');
+
+  const suppliedId = await api('/api/auth/me/profile', {
+    method: 'PUT',
+    token,
+    body: { userId: String(otherUser._id), name: 'Attempted cross-account update' },
+  });
+  assert.equal(suppliedId.res.status, 422);
+  assert.equal((await User.findById(otherUser._id)).name, 'Other Account');
+
+  const removedAvatar = await api('/api/auth/me/avatar', { method: 'DELETE', token });
+  assert.equal(removedAvatar.res.status, 200);
+  assert.equal(removedAvatar.data.user.avatarUrl, null);
+  assert.equal((await User.findById(user._id)).avatarUrl, null);
+});
+
+test('profile avatar upload enforces the 5 MB limit and reports missing Cloudinary configuration', async () => {
+  const user = await User.create({
+    name: 'Avatar Owner',
+    email: 'avatar-owner@example.com',
+    role: 'student',
+    isVerified: true,
+    status: 'active',
+  });
+  const token = generateAccessToken(user);
+  const configNames = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
+  const originalConfig = configNames.map((name) => [name, process.env[name]]);
+  configNames.forEach((name) => delete process.env[name]);
+
+  try {
+    const form = new FormData();
+    form.append('avatar', new Blob([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])], { type: 'image/png' }), 'avatar.png');
+    const response = await fetch(`${baseUrl}/api/auth/me/avatar`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    const result = await response.json();
+    assert.equal(response.status, 503);
+    assert.match(result.message, /CLOUDINARY_CLOUD_NAME/);
+
+    const oversized = new FormData();
+    oversized.append(
+      'avatar',
+      new Blob([Buffer.alloc(5 * 1024 * 1024 + 1)], { type: 'image/png' }),
+      'large.png'
+    );
+    const oversizedResponse = await fetch(`${baseUrl}/api/auth/me/avatar`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: oversized,
+    });
+    const oversizedResult = await oversizedResponse.json();
+    assert.equal(oversizedResponse.status, 413);
+    assert.match(oversizedResult.message, /5 MB/);
+  } finally {
+    originalConfig.forEach(([name, value]) => {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    });
+  }
 });
 
 test('TEST 11: Forgot password sends reset token, resets password, invalidates token & old sessions', async () => {

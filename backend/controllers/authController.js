@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const emailService = require('../services/emailService');
+const cloudinaryService = require('../services/cloudinaryService');
 const {
   REFRESH_COOKIE_NAME,
   hashValue,
@@ -18,6 +19,15 @@ const RESEND_COOLDOWN_MS = 30 * 1000; // 30 seconds
 const MAX_OTP_ATTEMPTS = 5;
 const RESET_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
 const BCRYPT_ROUNDS = 12;
+const PROFILE_FIELD_LIMITS = {
+  name: 100,
+  targetRole: 100,
+  education: 160,
+  experienceLevel: 20,
+  location: 120,
+  bio: 500,
+};
+const EXPERIENCE_LEVELS = new Set(['', 'entry', 'mid', 'senior']);
 
 function getFrontendUrl() {
   return (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
@@ -559,6 +569,165 @@ async function getMe(req, res) {
   });
 }
 
+function validateProfileUpdate(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: 'Provide valid profile information to update.' };
+  }
+
+  const fields = Object.keys(body);
+  if (!fields.length) {
+    return { error: 'Provide at least one profile field to update.' };
+  }
+
+  const update = {};
+  for (const field of fields) {
+    if (!Object.prototype.hasOwnProperty.call(PROFILE_FIELD_LIMITS, field)) {
+      return { error: `${field} cannot be changed through profile settings.` };
+    }
+
+    const value = body[field];
+    if (typeof value !== 'string') {
+      return { error: `${field} must be text.` };
+    }
+
+    const cleaned = value.trim();
+    if (cleaned.length > PROFILE_FIELD_LIMITS[field]) {
+      return { error: `${field} must be ${PROFILE_FIELD_LIMITS[field]} characters or fewer.` };
+    }
+    if (field === 'name' && cleaned.length < 2) {
+      return { error: 'Full name must be at least 2 characters long.' };
+    }
+    if (field === 'experienceLevel' && !EXPERIENCE_LEVELS.has(cleaned)) {
+      return { error: 'Choose entry, mid, or senior for experience level.' };
+    }
+    update[field] = cleaned;
+  }
+
+  return { update };
+}
+
+async function updateProfile(req, res) {
+  const { update, error } = validateProfileUpdate(req.body);
+  if (error) {
+    return res.status(422).json({ success: false, message: error });
+  }
+
+  const user = await User.findByIdAndUpdate(req.user._id, { $set: update }, {
+    returnDocument: 'after',
+    runValidators: true,
+  });
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'Your account profile could not be found.' });
+  }
+
+  return res.status(200).json({
+    success: true,
+    user: user.toSafeObject(),
+    message: 'Your profile has been updated.',
+  });
+}
+
+function isSupportedImage(file) {
+  const buffer = file.buffer;
+  if (file.mimetype === 'image/jpeg') {
+    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (file.mimetype === 'image/png') {
+    return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  }
+  if (file.mimetype === 'image/webp') {
+    return buffer.length >= 12 &&
+      buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP';
+  }
+  return false;
+}
+
+async function uploadAvatar(req, res) {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: 'Choose a JPG, PNG, or WEBP photo to upload.' });
+  }
+  if (!isSupportedImage(req.file)) {
+    return res.status(400).json({ success: false, message: 'The selected file is not a valid JPG, PNG, or WEBP image.' });
+  }
+  if (!cloudinaryService.isConfigured()) {
+    return res.status(503).json({
+      success: false,
+      message: 'Profile photo uploads are not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in backend/.env.',
+    });
+  }
+
+  const user = await User.findById(req.user._id).select('+avatarPublicId');
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'Your account profile could not be found.' });
+  }
+
+  let uploaded;
+  const previousPublicId = user.avatarPublicId;
+  try {
+    uploaded = await cloudinaryService.uploadAvatar(req.file.buffer);
+    user.avatarUrl = uploaded.secure_url;
+    user.avatarPublicId = uploaded.public_id;
+    await user.save();
+  } catch (error) {
+    if (uploaded) {
+      try {
+        await cloudinaryService.deleteAvatar(uploaded.public_id);
+      } catch (cleanupError) {
+        console.warn('[profile] Could not clean up an unlinked Cloudinary upload:', cleanupError.message);
+      }
+    }
+    if (error.code === 'CLOUDINARY_NOT_CONFIGURED') {
+      return res.status(503).json({ success: false, message: error.message });
+    }
+    console.error('[profile] Profile photo upload failed:', error.message);
+    return res.status(502).json({
+      success: false,
+      message: 'The profile photo could not be uploaded or saved. Please try again.',
+    });
+  }
+
+  if (previousPublicId && previousPublicId !== uploaded.public_id) {
+    try {
+      await cloudinaryService.deleteAvatar(previousPublicId);
+    } catch (error) {
+      console.warn('[profile] Could not remove the previous Cloudinary profile photo:', error.message);
+    }
+  }
+
+  return res.status(200).json({
+    success: true,
+    user: user.toSafeObject(),
+    message: 'Profile photo updated.',
+  });
+}
+
+async function removeAvatar(req, res) {
+  const user = await User.findById(req.user._id).select('+avatarPublicId');
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'Your account profile could not be found.' });
+  }
+
+  const previousPublicId = user.avatarPublicId;
+  user.avatarUrl = null;
+  user.avatarPublicId = null;
+  await user.save();
+
+  if (previousPublicId) {
+    try {
+      await cloudinaryService.deleteAvatar(previousPublicId);
+    } catch (error) {
+      console.warn('[profile] Could not remove the Cloudinary profile photo:', error.message);
+    }
+  }
+
+  return res.status(200).json({
+    success: true,
+    user: user.toSafeObject(),
+    message: 'Profile photo removed.',
+  });
+}
+
 /**
  * POST /api/auth/forgot-password
  */
@@ -713,6 +882,9 @@ module.exports = {
   refreshToken,
   logout,
   getMe,
+  updateProfile,
+  uploadAvatar,
+  removeAvatar,
   forgotPassword,
   resetPassword,
   googleCallbackSuccess,

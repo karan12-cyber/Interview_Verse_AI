@@ -94,6 +94,15 @@ const authSlice = createSlice({
     clearAuthError(state) {
       state.error = null;
     },
+    sessionExpired(state) {
+      state.user = null;
+      state.token = null;
+      state.isAuthenticated = false;
+      state.error = 'Your session has expired. Please sign in again.';
+    },
+    profileUpdated(state, action) {
+      state.user = { ...state.user, ...action.payload };
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -170,5 +179,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearAuthError } = authSlice.actions;
+export const { clearAuthError, profileUpdated, sessionExpired } = authSlice.actions;
 export default authSlice.reducer;

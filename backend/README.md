@@ -34,13 +34,18 @@ The server defaults to port `5000`. Use `npm start --prefix backend` outside dev
 | `RESUME_ANALYZER_SERVICE_TOKEN` | Shared private service token; must match the Python service setting |
 | `RESUME_ANALYZER_TIMEOUT_MS` | FastAPI request timeout; defaults to `180000` (1,000–300,000 ms accepted) |
 | `RESUME_MAX_UPLOAD_BYTES` | Maximum PDF/DOCX upload size; defaults to `5242880` bytes |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name for profile photo uploads (optional) |
+| `CLOUDINARY_API_KEY` | Cloudinary API key (optional) |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret (optional) |
 | `VITE_API_URL` | Frontend API base URL, including `/api` |
 
 Do not commit `.env`. The example file contains placeholders only.
 
 ## Authentication contract
 
-The Node API entry point (`backend/index.js`) serves the authentication routes in `backend/routes/authRoutes.js` and mounts the resume-analysis routes on the same port. Login and OTP verification return access tokens signed with `JWT_SECRET`. Resume routes require `Authorization: Bearer <token>`; their middleware verifies the JWT, loads an active student from MongoDB, and scopes each analysis to that student. The auth and resume services share the `users` collection and `backend/src/models/User.js` schema. Password hashes and OTP fields are excluded from normal reads.
+The Node API entry point (`backend/index.js`) serves registration, OTP verification, login, refresh, Google OAuth, and resume-analysis routes. Auth routes use `backend/models/User.js`; the resume service uses `backend/src/models/User.js` against the same `users` collection. Login and OTP verification return access tokens signed with `JWT_SECRET`. Resume routes require `Authorization: Bearer <token>`, load an active student from MongoDB, and scope each analysis to that student.
+
+`GET /api/auth/me` returns the signed-in user's safe profile; `PUT /api/auth/me/profile` updates editable fields only. Profile photo upload (`POST /api/auth/me/avatar`) and removal (`DELETE /api/auth/me/avatar`) require all three optional Cloudinary settings above. Photos are limited to JPG, PNG, or WEBP and 5 MB. Profile endpoints derive account identity from the verified JWT; clients cannot choose a user ID. Email, account role/status, and password are not editable through profile settings. Password hashes and OTP fields are excluded from normal reads.
 
 ## API routes
 
@@ -51,6 +56,10 @@ Successful responses have the shape `{ "success": true, "message": "...", "data"
 | `POST` | `/api/contact` | Public | Validate and store name, email, subject, and message. Rate limited. |
 | `POST` | `/api/newsletter/subscribe` | Public | Normalize and store an email; duplicate subscriptions return `409`. Rate limited. |
 | `GET` | `/api/public/stats` | Public | Count students, completed interviews, and published coding problems. |
+| `GET` | `/api/auth/me` | Auth JWT | Read the signed-in user's safe profile. |
+| `PUT` | `/api/auth/me/profile` | Auth JWT | Update name, target role, education, experience level, location, and bio. |
+| `POST` | `/api/auth/me/avatar` | Auth JWT | Upload a JPG, PNG, or WEBP profile photo (maximum 5 MB) to Cloudinary. |
+| `DELETE` | `/api/auth/me/avatar` | Auth JWT | Remove the signed-in user's profile photo. |
 | `GET` | `/api/dashboard/overview` | Student JWT | Return profile summary, real account counts, weekly interview counts, and recent activity. |
 | `GET` | `/api/dashboard/profile` | Student JWT | Read the authenticated student's profile. |
 | `PUT` | `/api/dashboard/profile` | Student JWT | Update name, target role, education, experience level, location, and bio. Role, email, status, and password cannot be changed. |

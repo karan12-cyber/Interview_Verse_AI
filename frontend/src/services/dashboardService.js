@@ -14,10 +14,30 @@ export const dashboardService = {
     return apiRequest('/dashboard/overview');
   },
   getProfile() {
-    return apiRequest('/dashboard/profile');
+    return apiRequest('/auth/me').then((response) => ({
+      ...response,
+      data: response.user,
+    }));
   },
   updateProfile(profile) {
-    return apiRequest('/dashboard/profile', { method: 'PUT', body: profile });
+    return apiRequest('/auth/me/profile', { method: 'PUT', body: profile }).then((response) => ({
+      ...response,
+      data: response.user,
+    }));
+  },
+  uploadProfileAvatar(file) {
+    const body = new FormData();
+    body.append('avatar', file);
+    return apiRequest('/auth/me/avatar', { method: 'POST', body }).then((response) => ({
+      ...response,
+      data: response.user,
+    }));
+  },
+  removeProfileAvatar() {
+    return apiRequest('/auth/me/avatar', { method: 'DELETE' }).then((response) => ({
+      ...response,
+      data: response.user,
+    }));
   },
   getInterviews(params) {
     return apiRequest('/dashboard/interviews' + queryString(params));

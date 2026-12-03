@@ -11,9 +11,8 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest(path, options = {}) {
+async function sendRequest(path, options, token) {
   const headers = new Headers(options.headers || {});
-  const token = authService.getToken();
   if (token) headers.set('Authorization', 'Bearer ' + token);
 
   let body = options.body;
@@ -22,13 +21,19 @@ export async function apiRequest(path, options = {}) {
     body = JSON.stringify(body);
   }
 
-  let response;
   try {
-    response = await fetch(API_BASE_URL + path, { ...options, headers, body });
+    return await fetch(API_BASE_URL + path, {
+      ...options,
+      credentials: 'include',
+      headers,
+      body,
+    });
   } catch {
     throw new ApiError('The API could not be reached. Check the server connection and try again.', 0, 'NETWORK_ERROR');
   }
+}
 
+async function parseResponse(response) {
   const contentType = response.headers.get('content-type') || '';
   const responseText = await response.text();
   let payload = null;
@@ -39,6 +44,7 @@ export async function apiRequest(path, options = {}) {
       payload = null;
     }
   }
+
   if (!response.ok) {
     const error = payload?.error || {};
     const fallbackMessage = contentType.includes('application/json')
@@ -53,6 +59,7 @@ export async function apiRequest(path, options = {}) {
       error.details,
     );
   }
+
   if (!payload || typeof payload !== 'object') {
     throw new ApiError(
       'The API returned an invalid response. Check that VITE_API_URL points to the backend API.',
@@ -61,4 +68,30 @@ export async function apiRequest(path, options = {}) {
     );
   }
   return payload;
+}
+
+export async function apiRequest(path, options = {}) {
+  const token = authService.getToken();
+  let response = await sendRequest(path, options, token);
+
+  if (response.status === 401 && token) {
+    let refreshed;
+    try {
+      refreshed = await authService.refreshAccessToken();
+    } catch (refreshError) {
+      if (refreshError.status === 401 || refreshError.status === 403) {
+        authService.clearSession();
+        throw new ApiError('Your session has expired. Please sign in again.', 401, 'UNAUTHENTICATED');
+      }
+      throw new ApiError(
+        refreshError.message || 'Your session could not be refreshed. Please try again.',
+        refreshError.status || 0,
+        refreshError.code || 'SESSION_REFRESH_FAILED'
+      );
+    }
+    response = await sendRequest(path, options, refreshed.token);
+    if (response.status === 401) authService.clearSession();
+  }
+
+  return parseResponse(response);
 }
