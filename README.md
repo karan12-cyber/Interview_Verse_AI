@@ -9,7 +9,7 @@ An end-to-end, AI-powered interview preparation platform engineered for engineer
 2. **AI Mock Interviews:** Dynamic, role-specific technical and behavioral questions generated in real-time.
 3. **AI Answer Evaluation:** STAR-methodology feedback, granular scoring (0–100), identifying strengths and areas of improvement.
 4. **Coding Practice Workspace:** In-browser coding challenges by difficulty with AI-assisted review.
-5. **Smart Resume Analyzer:** PDF resume parsing, ATS scoring, skill matching, and keyword gap recommendations.
+5. **Smart Resume Analyzer:** PDF/DOCX parsing, job suitability matching, evidence-based resume suggestions, and role-specific preparation guidance.
 6. **Performance Analytics:** Comprehensive dashboards tracking skill progress, accuracy rates, and preparation history.
 7. **Admin Management Hub:** Oversight over user metrics, question pools, and platform utilization.
 

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hmac
 import io
+import json
 import os
+import re
 import stat
 import threading
 import zipfile
@@ -13,11 +15,12 @@ from pathlib import Path, PurePosixPath
 from docx import Document
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pypdf import PdfReader
 from starlette.concurrency import run_in_threadpool
 
 from src.inference_pipeline import InferencePipeline, PredictionInputError
+from src.report_generator import build_resume_report_pdf
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(PROJECT_ROOT / ".env")
@@ -34,7 +37,7 @@ _pipeline_lock = threading.Lock()
 
 @app.middleware("http")
 async def require_internal_service_auth(request: Request, call_next):
-    if request.url.path == "/analyze" and request.method == "POST":
+    if request.url.path in {"/analyze", "/report"} and request.method == "POST":
         expected = os.getenv("RESUME_ANALYZER_SERVICE_TOKEN", "")
         supplied = request.headers.get("x-resume-service-token", "")
         if not expected:
@@ -157,3 +160,28 @@ async def analyze_resume(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     finally:
         await file.close()
+
+
+@app.post("/report", tags=["resume reports"])
+async def create_resume_report(request: Request) -> Response:
+    """Render the student's saved, bounded guidance as an actual PDF in memory."""
+    body = await request.body()
+    if len(body) > 1_000_000:
+        raise HTTPException(status_code=413, detail="The report data exceeds the allowed size.")
+    try:
+        payload = json.loads(body)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=422, detail="Report data must be valid JSON.") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("careerGuidance"), dict):
+        raise HTTPException(status_code=422, detail="Career guidance is required to generate the report.")
+
+    file_name = str(payload.get("fileName") or "resume")
+    safe_base = PurePosixPath(file_name.replace("\\", "/")).stem
+    safe_base = re.sub(r"[^A-Za-z0-9._-]+", "-", safe_base).strip(".-_") or "resume"
+    analyzed_at = payload.get("analyzedAt")
+    pdf = await run_in_threadpool(build_resume_report_pdf, safe_base, payload["careerGuidance"], str(analyzed_at) if analyzed_at else None)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{safe_base}-analysis.pdf"'},
+    )

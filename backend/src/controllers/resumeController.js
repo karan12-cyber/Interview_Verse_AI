@@ -2,13 +2,11 @@ const mongoose = require('mongoose');
 const ResumeAnalysis = require('../models/ResumeAnalysis');
 const AppError = require('../utils/AppError');
 const { getPagination } = require('../utils/pagination');
-const { analyzeResumeUpload, validateJobDescription } = require('../services/resumeAnalyzerService');
+const { analyzeResumeUpload, validateJobDescription, generateResumeReportPdf } = require('../services/resumeAnalyzerService');
 
 const DETAIL_PROJECTION = [
-  'fileName', 'status', 'score', 'scoreSource', 'resumeQualityScore', 'jobMatchScore', 'skillReadinessScore',
-  'resumeQualityChecks', 'targetSkillCount', 'practicalEvidenceSkillCount', 'atsScoreProxy', 'semanticSimilarity', 'resumeCategory',
-  'matchedSkills', 'missingSkills', 'strengths', 'improvementSuggestions', 'analysisWarnings', 'modelAvailability',
-  'resumeCharacters', 'jobDescriptionCharacters', 'analyzedAt', 'createdAt', 'updatedAt',
+  'fileName', 'status', 'jobSuitabilityScore', 'jobSuitabilityStatus', 'careerGuidance',
+  'matchedSkills', 'missingSkills', 'analyzedAt', 'createdAt', 'updatedAt',
 ].join(' ');
 
 function cleanString(value, maxLength = 500) {
@@ -20,146 +18,124 @@ function finiteNumber(value, minimum = -Infinity, maximum = Infinity) {
   return typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum ? value : null;
 }
 
-function uniqueStrings(values, maxItems = 100) {
+function cleanList(values, normalize, maxItems) {
   if (!Array.isArray(values)) return [];
-  return [...new Set(values.map((value) => cleanString(value, 200)).filter(Boolean))].slice(0, maxItems);
+  return values.slice(0, maxItems).map(normalize).filter(Boolean);
 }
 
-function normalizeAnalysis(rawResult) {
-  const rawSkills = rawResult.skills || {};
-  const rawScores = rawResult.scores || {};
-  const matched = (Array.isArray(rawSkills.matched) ? rawSkills.matched : [])
-    .map((item) => ({
-      skill: cleanString(item?.skill, 200),
-      resumeEvidence: cleanString(item?.resume_evidence, 200),
-      jobDescriptionEvidence: cleanString(item?.job_description_evidence, 200),
-    }))
-    .filter((item) => item.skill && item.resumeEvidence && item.jobDescriptionEvidence)
-    .slice(0, 100);
-  const missing = (Array.isArray(rawSkills.missing_from_resume) ? rawSkills.missing_from_resume : [])
-    .map((item) => ({
-      skill: cleanString(item?.skill, 200),
-      jobDescriptionEvidence: cleanString(item?.job_description_evidence, 200),
-    }))
-    .filter((item) => item.skill && item.jobDescriptionEvidence)
-    .slice(0, 100);
-  const atsScoreProxy = finiteNumber(rawResult.scores?.ats_score_proxy?.value);
-  const semanticSimilarity = finiteNumber(rawResult.scores?.semantic_similarity?.value, -1, 1);
-  const resumeQualityScore = finiteNumber(rawScores.resume_quality?.value, 0, 100);
-  const jobMatchScore = finiteNumber(rawScores.job_match?.value, 0, 100);
-  const skillReadinessScore = finiteNumber(rawScores.skill_readiness?.value, 0, 100);
-  const resumeQualityChecks = (Array.isArray(rawScores.resume_quality?.checks) ? rawScores.resume_quality.checks : [])
-    .map((item) => ({
-      key: cleanString(item?.key, 40),
-      label: cleanString(item?.label, 100),
-      found: item?.found === true,
-      weight: finiteNumber(item?.weight, 0, 100) ?? 0,
-    }))
-    .filter((item) => item.key && item.label)
-    .slice(0, 20);
-  const targetSkillCount = finiteNumber(rawScores.job_match?.required_skill_count, 0, 1000) ?? 0;
-  const matchedTargetSkillCount = finiteNumber(rawScores.job_match?.matched_skill_count, 0, 1000) ?? matched.length;
-  const practicalEvidenceSkillCount = finiteNumber(rawScores.skill_readiness?.practical_evidence_count, 0, 1000) ?? 0;
-  const resumeCategory = cleanString(rawResult.resume_category?.value, 160) || null;
-  const warnings = uniqueStrings(rawResult.warnings, 20).map((warning) => warning.slice(0, 300));
-  const resumeDetected = Array.isArray(rawSkills.resume_detected)
-    ? rawSkills.resume_detected.map((item) => ({
-      skill: cleanString(item?.skill, 200),
-      evidence: cleanString(item?.evidence, 200),
-    })).filter((item) => item.skill && item.evidence).slice(0, 100)
-    : [];
-  const jobDetected = Array.isArray(rawSkills.job_description_detected)
-    ? rawSkills.job_description_detected.map((item) => ({
-      skill: cleanString(item?.skill, 200),
-      evidence: cleanString(item?.evidence, 200),
-    })).filter((item) => item.skill && item.evidence).slice(0, 100)
-    : [];
-  const resumeOnly = Array.isArray(rawSkills.resume_only)
-    ? rawSkills.resume_only.map((item) => ({
-      skill: cleanString(item?.skill, 200),
-      evidence: cleanString(item?.evidence, 200),
-    })).filter((item) => item.skill && item.evidence).slice(0, 100)
-    : [];
-
-  const strengths = matched.map((item) => ({
-    skill: item.skill,
-    statement: `The phrase '${item.skill}' appears in both supplied texts.`,
-    resumeEvidence: item.resumeEvidence,
-    jobDescriptionEvidence: item.jobDescriptionEvidence,
-  }));
-  const improvementSuggestions = missing.map((item) => ({
-    skill: item.skill,
-    jobDescriptionEvidence: item.jobDescriptionEvidence,
-    suggestion: `The phrase '${item.skill}' appears in the job description but was not detected in the resume. If accurate, add a truthful example; otherwise, do not claim it.`,
-  }));
-
-  const modelAvailability = {
-    atsScoreProxy: rawResult.model_availability.ats_score_proxy === true && atsScoreProxy !== null,
-    semanticSimilarity: rawResult.model_availability.semantic_similarity === true && semanticSimilarity !== null,
-    resumeCategory: rawResult.model_availability.resume_category === true && resumeCategory !== null,
-    skillDictionary: rawResult.model_availability.skill_dictionary === true,
+function normalizeSkill(item) {
+  if (!item || typeof item !== 'object') return null;
+  const skill = cleanString(item.skill, 120);
+  if (!skill) return null;
+  return {
+    skill,
+    category: cleanString(item.category, 80),
+    priority: ['required', 'preferred'].includes(item.priority) ? item.priority : 'unknown',
+    resumeEvidence: cleanString(item.resumeEvidence ?? item.resume_evidence ?? item.evidence, 300),
+    jobDescriptionEvidence: cleanString(item.jobDescriptionEvidence ?? item.job_description_evidence, 300),
   };
-  const skills = {
-    resume_detected: resumeDetected,
-    job_description_detected: jobDetected,
-    matched,
-    missing_from_resume: missing,
-    resume_only: resumeOnly,
-    dictionary: {
-      id: cleanString(rawSkills.dictionary?.id, 100),
-      term_count: finiteNumber(rawSkills.dictionary?.term_count, 0, 100_000),
-      verification_status: cleanString(rawSkills.dictionary?.verification_status, 300),
-      method: cleanString(rawSkills.dictionary?.method, 500),
-    },
+}
+
+function normalizeRequirement(item, fallbackKind = 'requirement') {
+  if (!item || typeof item !== 'object') return null;
+  const text = cleanString(item.text ?? item.skill, 300);
+  if (!text) return null;
+  const status = ['met', 'partially_detected', 'not_detected', 'unknown'].includes(item.status) ? item.status : 'unknown';
+  return {
+    kind: cleanString(item.kind, 40) || fallbackKind,
+    text,
+    skill: cleanString(item.skill, 120),
+    category: cleanString(item.category, 80),
+    priority: ['required', 'preferred'].includes(item.priority) ? item.priority : 'unknown',
+    weight: finiteNumber(item.weight, 0, 10) ?? 0,
+    status,
+    jobDescriptionEvidence: cleanString(item.jobDescriptionEvidence ?? item.job_description_evidence, 300),
+    resumeEvidence: cleanString(item.resumeEvidence ?? item.resume_evidence, 300),
+    explanation: cleanString(item.explanation, 500),
   };
+}
+
+function normalizeCareerGuidance(raw = {}) {
+  const suitability = raw.job_suitability || raw.jobSuitability || {};
+  const requirements = raw.job_requirements || raw.jobRequirements || {};
+  const skillMatch = raw.skill_match || raw.skillMatch || {};
+  const preparation = raw.preparation || {};
+
+  const mapSkillList = (values, max = 24) => cleanList(values, normalizeSkill, max);
+  const mapRequirementList = (values, kind, max = 12) => cleanList(values, (item) => normalizeRequirement(item, kind), max);
 
   return {
-    status: rawResult.status === 'partial' ? 'partial' : 'completed',
-    scores: {
-      resume_quality: {
-        value: resumeQualityScore,
-        method: 'Weighted presence checks for contact details and common resume sections; text extraction only.',
-        checks: resumeQualityChecks,
-      },
-      job_match: {
-        value: jobMatchScore,
-        method: 'Matched explicit skill phrases divided by skill phrases detected in the job description; literal dictionary matching.',
-        matched_skill_count: matchedTargetSkillCount,
-        required_skill_count: targetSkillCount,
-      },
-      skill_readiness: {
-        value: skillReadinessScore,
-        method: 'Job-description skill phrases also mentioned under Projects or Experience, divided by detected job-description skill phrases; text evidence only.',
-        practical_evidence_count: practicalEvidenceSkillCount,
-        required_skill_count: targetSkillCount,
-      },
-      compatibility_score: null,
-      compatibility_score_reason: 'No supervised resume/job compatibility model is available. ATS score and semantic cosine remain separate signals.',
-      ats_score_proxy: {
-        value: atsScoreProxy,
-        scale: 'Source dataset ats_score scale; resume text only.',
-        interpretation: 'Not a resume-job compatibility score or hiring probability.',
-      },
-      semantic_similarity: {
-        value: semanticSimilarity,
-        measure: 'Uncalibrated cosine similarity between Sentence-BERT embeddings.',
-        interpretation: 'Not a hiring probability or decision threshold.',
-      },
+    jobTitle: cleanString(requirements.job_title ?? raw.jobTitle, 120),
+    jobSuitability: {
+      score: finiteNumber(suitability.score ?? suitability.match_percentage, 0, 100),
+      status: cleanString(suitability.status, 40) || 'Not enough evidence',
+      explanation: cleanString(suitability.explanation, 700),
+      method: cleanString(suitability.method, 700),
+      matchedRequirementCount: finiteNumber(suitability.matched_requirement_count ?? suitability.matchedRequirementCount, 0, 1000) ?? 0,
+      assessableRequirementCount: finiteNumber(suitability.assessable_requirement_count ?? suitability.assessableRequirementCount, 0, 1000) ?? 0,
+      missingRequirements: mapRequirementList(suitability.missing_requirements ?? suitability.missingRequirements, 'requirement', 8),
     },
-    resume_category: {
-      value: resumeCategory,
-      model: 'TF-IDF + Linear SVM',
-      interpretation: 'Dataset category only; not a qualification or job-fit judgment.',
+    jobRequirements: {
+      requiredSkills: mapSkillList(requirements.required_skills ?? requirements.requiredSkills),
+      preferredSkills: mapSkillList(requirements.preferred_skills ?? requirements.preferredSkills),
+      responsibilities: mapRequirementList(requirements.responsibilities, 'responsibility'),
+      experience: mapRequirementList(requirements.experience, 'experience'),
+      education: mapRequirementList(requirements.education, 'education'),
+      toolsAndTechnologies: mapSkillList(requirements.tools_and_technologies ?? requirements.toolsAndTechnologies),
+      importantKeywords: cleanList(requirements.important_keywords ?? requirements.importantKeywords, (value) => cleanString(value, 120), 24),
     },
-    skills,
-    evidence: { strengths, improvement_suggestions: improvementSuggestions },
-    model_availability: modelAvailability,
-    warnings,
-    input_summary: {
-      resume_characters: finiteNumber(rawResult.input_summary?.resume_characters, 0, 100_000),
-      job_description_characters: finiteNumber(rawResult.input_summary?.job_description_characters, 0, 100_000),
+    skillMatch: {
+      inResume: mapSkillList(skillMatch.in_resume ?? skillMatch.inResume),
+      missingFromResume: mapSkillList(skillMatch.missing_from_resume ?? skillMatch.missingFromResume),
+      resumeOnly: mapSkillList(skillMatch.resume_only ?? skillMatch.resumeOnly, 12),
+      interpretation: cleanString(skillMatch.interpretation, 400),
+    },
+    resumeImprovements: cleanList(raw.resume_improvements ?? raw.resumeImprovements, (item) => {
+      if (!item || typeof item !== 'object') return null;
+      return {
+        section: cleanString(item.section, 80),
+        currentContent: cleanString(item.current_content ?? item.currentContent, 300),
+        weakness: cleanString(item.weakness, 400),
+        recommendation: cleanString(item.recommendation, 500),
+        example: cleanString(item.example, 400),
+        relatedRequirement: cleanString(item.related_requirement ?? item.relatedRequirement, 300),
+      };
+    }, 6),
+    preparation: {
+      technicalTopics: cleanList(preparation.technical_topics ?? preparation.technicalTopics, (item) => {
+        if (!item || typeof item !== 'object') return null;
+        const priority = ['High', 'Medium', 'Low'].includes(item.priority) ? item.priority : 'Medium';
+        return { topic: cleanString(item.topic, 120), priority, status: cleanString(item.status, 100), reason: cleanString(item.reason, 500) };
+      }, 10),
+      interviewQuestions: cleanList(preparation.interview_questions ?? preparation.interviewQuestions, (item) => {
+        if (!item || typeof item !== 'object') return null;
+        return {
+          type: cleanString(item.type, 40),
+          question: cleanString(item.question, 500),
+          answerGuidance: cleanString(item.answer_guidance ?? item.answerGuidance, 600),
+          evidence: cleanString(item.evidence, 400),
+        };
+      }, 8),
+      codingPractice: cleanList(preparation.coding_practice ?? preparation.codingPractice, (item) => {
+        if (!item || typeof item !== 'object') return null;
+        const difficulty = ['Easy', 'Medium', 'Hard', 'Practice'].includes(item.difficulty) ? item.difficulty : 'Practice';
+        return { topic: cleanString(item.topic, 120), problem: cleanString(item.problem, 300), difficulty, why: cleanString(item.why, 400) };
+      }, 4),
+      roadmap: cleanList(preparation.roadmap, (item) => {
+        if (!item || typeof item !== 'object') return null;
+        return {
+          day: finiteNumber(item.day, 1, 14) ?? 1,
+          title: cleanString(item.title, 120),
+          tasks: cleanList(item.tasks, (task) => cleanString(task, 300), 5),
+          evidence: cleanString(item.evidence, 200),
+        };
+      }, 14),
     },
   };
+}
+
+function plain(value) {
+  return value && typeof value.toObject === 'function' ? value.toObject() : value;
 }
 
 function serializeRecord(record, { includeDetails = false } = {}) {
@@ -167,51 +143,16 @@ function serializeRecord(record, { includeDetails = false } = {}) {
     id: String(record._id),
     fileName: record.fileName,
     status: record.status,
-    score: null,
-    scoreSource: 'none',
-    atsScoreProxy: typeof record.atsScoreProxy === 'number' ? record.atsScoreProxy : null,
-    semanticSimilarity: typeof record.semanticSimilarity === 'number' ? record.semanticSimilarity : null,
-    resumeQualityScore: typeof record.resumeQualityScore === 'number' ? record.resumeQualityScore : null,
-    jobMatchScore: typeof record.jobMatchScore === 'number' ? record.jobMatchScore : null,
-    skillReadinessScore: typeof record.skillReadinessScore === 'number' ? record.skillReadinessScore : null,
-    targetSkillCount: typeof record.targetSkillCount === 'number' ? record.targetSkillCount : 0,
-    practicalEvidenceSkillCount: typeof record.practicalEvidenceSkillCount === 'number' ? record.practicalEvidenceSkillCount : 0,
-    resumeQualityChecks: record.resumeQualityChecks || [],
-    resumeCategory: record.resumeCategory || null,
+    jobSuitabilityScore: typeof record.jobSuitabilityScore === 'number' ? record.jobSuitabilityScore : null,
+    jobSuitabilityStatus: record.jobSuitabilityStatus || null,
     matchedSkills: record.matchedSkills || [],
     missingSkills: record.missingSkills || [],
     uploadedAt: record.createdAt,
     analyzedAt: record.analyzedAt || null,
   };
   if (includeDetails) {
-    data.strengths = record.strengths || [];
-    data.improvementSuggestions = record.improvementSuggestions || [];
-    data.analysisWarnings = record.analysisWarnings || [];
-    data.modelAvailability = record.modelAvailability || {};
-    data.resumeCharacters = record.resumeCharacters ?? null;
-    data.jobDescriptionCharacters = record.jobDescriptionCharacters ?? null;
+    data.careerGuidance = plain(record.careerGuidance) || null;
     data.updatedAt = record.updatedAt;
-    data.analysis = {
-      scores: {
-        resume_quality: {
-          value: data.resumeQualityScore,
-          method: 'Weighted presence checks for contact details and common resume sections; text extraction only.',
-          checks: data.resumeQualityChecks,
-        },
-        job_match: {
-          value: data.jobMatchScore,
-          method: 'Matched explicit skill phrases divided by skill phrases detected in the job description; literal dictionary matching.',
-          matched_skill_count: record.matchedSkills?.length || 0,
-          required_skill_count: data.targetSkillCount,
-        },
-        skill_readiness: {
-          value: data.skillReadinessScore,
-          method: 'Job-description skill phrases also mentioned under Projects or Experience, divided by detected job-description skill phrases; text evidence only.',
-          practical_evidence_count: data.practicalEvidenceSkillCount,
-          required_skill_count: data.targetSkillCount,
-        },
-      },
-    };
   }
   return data;
 }
@@ -222,37 +163,39 @@ async function analyze(req, res) {
   }
   const jobDescription = validateJobDescription(req.body?.jobDescription);
   const { fileName, result } = await analyzeResumeUpload(req.file, jobDescription);
-  const analysis = normalizeAnalysis(result);
+  const guidance = normalizeCareerGuidance(result.career_guidance);
+  if (!guidance.jobSuitability.explanation && !guidance.jobSuitability.assessableRequirementCount) {
+    throw new AppError(502, 'Resume Analyzer returned incomplete job guidance.', 'INVALID_ANALYZER_RESPONSE');
+  }
   const record = await ResumeAnalysis.create({
     userId: req.user._id,
     fileName: cleanString(fileName, 255),
-    status: analysis.status,
-    // Generic dashboard score intentionally stays null; the ATS proxy is stored separately.
+    status: 'completed',
     score: null,
     scoreSource: 'none',
-    resumeQualityScore: analysis.scores.resume_quality.value,
-    jobMatchScore: analysis.scores.job_match.value,
-    skillReadinessScore: analysis.scores.skill_readiness.value,
-    resumeQualityChecks: analysis.scores.resume_quality.checks,
-    targetSkillCount: analysis.scores.job_match.required_skill_count,
-    practicalEvidenceSkillCount: analysis.scores.skill_readiness.practical_evidence_count,
-    atsScoreProxy: analysis.scores.ats_score_proxy.value,
-    semanticSimilarity: analysis.scores.semantic_similarity.value,
-    resumeCategory: analysis.resume_category.value,
-    matchedSkills: uniqueStrings(analysis.skills.matched.map((item) => item.skill)),
-    missingSkills: uniqueStrings(analysis.skills.missing_from_resume.map((item) => item.skill)),
-    strengths: analysis.evidence.strengths,
-    improvementSuggestions: analysis.evidence.improvement_suggestions,
-    analysisWarnings: analysis.warnings,
-    modelAvailability: analysis.model_availability,
-    resumeCharacters: analysis.input_summary.resume_characters,
-    jobDescriptionCharacters: analysis.input_summary.job_description_characters,
+    resumeQualityScore: null,
+    jobMatchScore: null,
+    skillReadinessScore: null,
+    atsScoreProxy: null,
+    semanticSimilarity: null,
+    resumeCategory: null,
+    jobSuitabilityScore: guidance.jobSuitability.score,
+    jobSuitabilityStatus: guidance.jobSuitability.status,
+    careerGuidance: guidance,
+    matchedSkills: guidance.skillMatch.inResume.map((item) => item.skill),
+    missingSkills: guidance.skillMatch.missingFromResume.map((item) => item.skill),
+    strengths: [],
+    improvementSuggestions: [],
+    analysisWarnings: [],
+    modelAvailability: { atsScoreProxy: false, semanticSimilarity: false, resumeCategory: false, skillDictionary: true },
+    resumeCharacters: finiteNumber(result.input_summary?.resume_characters, 0, 100_000),
+    jobDescriptionCharacters: finiteNumber(result.input_summary?.job_description_characters, 0, 100_000),
     analyzedAt: new Date(),
   });
   return res.status(201).json({
     success: true,
-    message: analysis.status === 'partial' ? 'Resume analysis completed with unavailable model signals.' : 'Resume analysis completed.',
-    data: { ...serializeRecord(record, { includeDetails: true }), analysis },
+    message: 'Resume and job requirements have been reviewed. Text evidence does not verify proficiency.',
+    data: serializeRecord(record, { includeDetails: true }),
   });
 }
 
@@ -287,6 +230,33 @@ async function getById(req, res) {
   return res.json({ success: true, message: 'Request completed.', data: serializeRecord(record, { includeDetails: true }) });
 }
 
+function reportFilename(fileName) {
+  const base = String(fileName || 'resume').replace(/\\/g, '/').split('/').pop().replace(/\.[^.]+$/, '');
+  return (base.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'resume') + '-analysis.pdf';
+}
+
+async function downloadReport(req, res) {
+  validateId(req.params.id);
+  const record = await ResumeAnalysis.findOne({ _id: req.params.id, userId: req.user._id })
+    .select('fileName careerGuidance analyzedAt').lean();
+  if (!record) throw new AppError(404, 'Resume analysis was not found.', 'RESUME_ANALYSIS_NOT_FOUND');
+  if (!record.careerGuidance) {
+    throw new AppError(409, 'This saved analysis predates detailed career guidance. Upload the resume again to create a new report.', 'LEGACY_REPORT_UNAVAILABLE');
+  }
+  const pdf = await generateResumeReportPdf({
+    fileName: record.fileName,
+    careerGuidance: record.careerGuidance,
+    analyzedAt: record.analyzedAt || record.createdAt,
+  });
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `attachment; filename="${reportFilename(record.fileName)}"`,
+    'Content-Length': String(pdf.length),
+    'Cache-Control': 'private, no-store',
+  });
+  return res.status(200).send(pdf);
+}
+
 async function deleteById(req, res) {
   validateId(req.params.id);
   const record = await ResumeAnalysis.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
@@ -298,4 +268,4 @@ async function deleteById(req, res) {
   });
 }
 
-module.exports = { analyze, getHistory, getById, deleteById, normalizeAnalysis, serializeRecord };
+module.exports = { analyze, getHistory, getById, downloadReport, deleteById, normalizeCareerGuidance, serializeRecord };

@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 
 from src.models.model_utils import MODELS_DIR
+from src.job_guidance import generate_career_guidance
 from src.skills_extractor import SkillExtractor
 
 MAX_INPUT_CHARACTERS = 100_000
@@ -260,6 +261,7 @@ class InferencePipeline:
                 warnings.append("Sentence-BERT is not configured; semantic similarity is unavailable.")
 
         skills = self.skill_extractor.compare(resume, job)
+        career_guidance = generate_career_guidance(resume, job, self.skill_extractor)
         resume_quality = _resume_quality(resume)
         required_skill_count = len(skills["job_description_detected"])
         matched_skill_count = len(skills["matched"])
@@ -334,6 +336,7 @@ class InferencePipeline:
                 "interpretation": "A source-dataset resume category prediction; not a qualification or job-fit judgment.",
             },
             "skills": skills,
+            "career_guidance": career_guidance,
             "evidence": {"strengths": strengths, "improvement_suggestions": suggestions},
             "model_availability": availability,
             "warnings": list(dict.fromkeys(warnings)),

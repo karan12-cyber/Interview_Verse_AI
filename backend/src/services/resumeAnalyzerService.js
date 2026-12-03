@@ -97,4 +97,35 @@ async function analyzeResumeUpload(file, jobDescription) {
   return { fileName, result };
 }
 
-module.exports = { analyzeResumeUpload, validateUploadSignature, validateJobDescription };
+async function generateResumeReportPdf(report) {
+  const serviceToken = process.env.RESUME_ANALYZER_SERVICE_TOKEN;
+  if (!serviceToken) {
+    throw new AppError(503, 'Resume Analyzer service is not configured.', 'RESUME_ANALYZER_NOT_CONFIGURED');
+  }
+  const baseUrl = (process.env.RESUME_ANALYZER_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+  let response;
+  try {
+    response = await axios.post(baseUrl + '/report', report, {
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Resume-Service-Token': serviceToken,
+      },
+      timeout: getTimeoutMs(),
+      maxBodyLength: 1_000_000,
+      maxContentLength: 5 * 1024 * 1024,
+      responseType: 'arraybuffer',
+      validateStatus: (status) => status >= 200 && status < 300,
+    });
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw mapDownstreamError(error);
+  }
+
+  const pdf = Buffer.from(response.data);
+  if (!String(response.headers['content-type'] || '').toLowerCase().includes('application/pdf') || !pdf.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+    throw new AppError(502, 'Resume Analyzer returned an invalid PDF report.', 'INVALID_ANALYZER_REPORT');
+  }
+  return pdf;
+}
+
+module.exports = { analyzeResumeUpload, generateResumeReportPdf, validateUploadSignature, validateJobDescription };

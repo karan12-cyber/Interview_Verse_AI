@@ -1,4 +1,4 @@
-"""Literal skill phrase detection using the documented dataset-derived lexicon."""
+"""Evidence-based matching against a small, categorized skill dictionary."""
 
 from __future__ import annotations
 
@@ -18,28 +18,54 @@ def _normalize_phrase(value: str) -> str:
 
 
 class SkillExtractor:
-    """Detect exact listed skill phrases; this does not infer or verify proficiency."""
+    """Detect listed phrases and aliases; phrase presence is not proof of proficiency."""
 
-    def __init__(self, terms: list[str] | tuple[str, ...] | None = None, metadata: dict[str, Any] | None = None):
-        if terms is None:
-            dictionary = self.load_dictionary(DEFAULT_DICTIONARY_PATH)
-            terms = dictionary["terms"]
-            metadata = {key: value for key, value in dictionary.items() if key != "terms"}
+    def __init__(
+        self,
+        terms: list[str] | tuple[str, ...] | None = None,
+        metadata: dict[str, Any] | None = None,
+        categories: list[dict[str, Any]] | None = None,
+    ):
+        definitions: list[tuple[str, str, list[str]]] = []
+        if categories is not None:
+            for category in categories:
+                if not isinstance(category, dict) or not isinstance(category.get("skills"), list):
+                    continue
+                category_name = str(category.get("name") or "Other")
+                for item in category["skills"]:
+                    if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                        continue
+                    aliases = item.get("aliases", [])
+                    if not isinstance(aliases, list):
+                        aliases = []
+                    definitions.append((item["name"], category_name, [a for a in aliases if isinstance(a, str)]))
+        else:
+            definitions = [(term, "Other", []) for term in (terms or []) if isinstance(term, str)]
 
-        distinct: dict[str, str] = {}
-        for term in terms:
-            if not isinstance(term, str):
+        self._canonical_by_key: dict[str, dict[str, str]] = {}
+        self._alias_by_key: dict[str, dict[str, str]] = {}
+        self._phrase_by_key: dict[str, str] = {}
+        for canonical, category, aliases in definitions:
+            clean_canonical = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", canonical)).strip()
+            canonical_key = _normalize_phrase(clean_canonical)
+            if not canonical_key:
                 continue
-            clean = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", term)).strip()
-            key = _normalize_phrase(clean)
-            if key:
-                distinct.setdefault(key, clean)
+            canonical_record = {"skill": clean_canonical, "category": category}
+            self._canonical_by_key.setdefault(canonical_key, canonical_record)
+            for phrase in [clean_canonical, *aliases]:
+                clean_phrase = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", phrase)).strip()
+                phrase_key = _normalize_phrase(clean_phrase)
+                if phrase_key:
+                    self._alias_by_key.setdefault(phrase_key, canonical_record)
+                    self._phrase_by_key.setdefault(phrase_key, clean_phrase)
 
-        self.terms = tuple(distinct.values())
-        self.metadata = metadata or {"dictionary_id": "injected-test-dictionary", "verification_status": "Test terms only."}
-        self._term_by_key = {_normalize_phrase(term): term for term in self.terms}
-        alternatives = sorted(self.terms, key=lambda term: (-len(term), _normalize_phrase(term)))
-        pattern_text = "|".join(re.escape(term) for term in alternatives)
+        self.terms = tuple(record["skill"] for record in self._canonical_by_key.values())
+        self.metadata = metadata or {
+            "dictionary_id": "injected-test-dictionary",
+            "verification_status": "Injected test terms; phrase presence is not verified proficiency.",
+        }
+        alternatives = sorted(self._phrase_by_key.values(), key=lambda phrase: (-len(phrase), _normalize_phrase(phrase)))
+        pattern_text = "|".join(re.escape(phrase) for phrase in alternatives)
         self._pattern = re.compile(rf"(?<!\w)(?:{pattern_text})(?!\w)", flags=re.IGNORECASE | re.UNICODE) if pattern_text else None
 
     @staticmethod
@@ -48,28 +74,40 @@ class SkillExtractor:
         if not dictionary_path.is_file():
             raise FileNotFoundError(f"Skills dictionary not found: {dictionary_path}")
         dictionary = json.loads(dictionary_path.read_text(encoding="utf-8"))
-        if not isinstance(dictionary.get("terms"), list) or not all(isinstance(term, str) for term in dictionary["terms"]):
-            raise ValueError(f"Skills dictionary has an invalid terms list: {dictionary_path}")
+        categories = dictionary.get("categories")
+        if not isinstance(categories, list) or not categories:
+            raise ValueError(f"Skills dictionary has no categorized skills: {dictionary_path}")
+        for category in categories:
+            if not isinstance(category, dict) or not isinstance(category.get("name"), str):
+                raise ValueError(f"Skills dictionary has an invalid category: {dictionary_path}")
+            if not isinstance(category.get("skills"), list):
+                raise ValueError(f"Skills dictionary has an invalid skills list: {dictionary_path}")
         return dictionary
 
     @classmethod
     def from_file(cls, path: str | Path = DEFAULT_DICTIONARY_PATH) -> "SkillExtractor":
         dictionary = cls.load_dictionary(path)
-        metadata = {key: value for key, value in dictionary.items() if key != "terms"}
-        return cls(dictionary["terms"], metadata=metadata)
+        metadata = {key: value for key, value in dictionary.items() if key != "categories"}
+        return cls(metadata=metadata, categories=dictionary["categories"])
 
     def extract(self, text: str) -> list[dict[str, Any]]:
-        """Return distinct phrase matches and their literal source evidence."""
+        """Return canonical skills, category, exact alias, and text offsets."""
         if not isinstance(text, str) or not text or self._pattern is None:
             return []
 
         normalized_text = unicodedata.normalize("NFKC", text)
         found: dict[str, dict[str, Any]] = {}
         for match in self._pattern.finditer(normalized_text):
-            key = _normalize_phrase(match.group(0))
-            if key not in found:
-                found[key] = {
-                    "skill": self._term_by_key[key],
+            alias_key = _normalize_phrase(match.group(0))
+            definition = self._alias_by_key.get(alias_key)
+            if not definition:
+                continue
+            canonical_key = _normalize_phrase(definition["skill"])
+            if canonical_key not in found:
+                found[canonical_key] = {
+                    "skill": definition["skill"],
+                    "category": definition["category"],
+                    "matched_alias": self._phrase_by_key.get(alias_key, match.group(0)),
                     "evidence": match.group(0),
                     "start": match.start(),
                     "end": match.end(),
@@ -86,25 +124,31 @@ class SkillExtractor:
         resume_only_keys = [key for key in resume_by_key if key not in job_by_key]
 
         return {
-            "resume_detected": [resume_by_key[key] for key in resume_by_key],
-            "job_description_detected": [job_by_key[key] for key in job_by_key],
+            "resume_detected": resume_skills,
+            "job_description_detected": job_skills,
             "matched": [
                 {
-                    "skill": self._term_by_key[key],
+                    "skill": job_by_key[key]["skill"],
+                    "category": job_by_key[key]["category"],
                     "resume_evidence": resume_by_key[key]["evidence"],
                     "job_description_evidence": job_by_key[key]["evidence"],
                 }
                 for key in matched_keys
             ],
             "missing_from_resume": [
-                {"skill": self._term_by_key[key], "job_description_evidence": job_by_key[key]["evidence"]}
+                {
+                    "skill": job_by_key[key]["skill"],
+                    "category": job_by_key[key]["category"],
+                    "job_description_evidence": job_by_key[key]["evidence"],
+                }
                 for key in missing_keys
             ],
             "resume_only": [resume_by_key[key] for key in resume_only_keys],
             "dictionary": {
                 "id": self.metadata.get("dictionary_id", "custom"),
                 "term_count": len(self.terms),
-                "verification_status": self.metadata.get("verification_status", "Not provided"),
-                "method": self.metadata.get("construction", {}).get("matching", "Literal phrase matching."),
+                "category_count": len({record["category"] for record in self._canonical_by_key.values()}),
+                "verification_status": self.metadata.get("verification_status", "Curated phrase list; proficiency is not verified."),
+                "method": self.metadata.get("matching_method", "Canonical phrase and alias matching with word boundaries."),
             },
         }

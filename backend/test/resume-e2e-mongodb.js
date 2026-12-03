@@ -60,15 +60,12 @@ async function main() {
     assert.equal(String(stored.userId), String(student._id), 'Owner must come from authenticated JWT, ignoring client userId.');
     assert.equal(stored.status, 'completed');
     assert.equal(stored.score, null, 'ATS proxy must not become the generic score.');
-    assert.equal(typeof stored.resumeQualityScore, 'number');
-    assert.ok(stored.resumeQualityScore >= 0 && stored.resumeQualityScore <= 100);
-    for (const score of [stored.jobMatchScore, stored.skillReadinessScore]) {
-      assert.ok(score === null || (typeof score === 'number' && score >= 0 && score <= 100));
+    assert.equal(stored.jobSuitabilityScore, stored.careerGuidance.jobSuitability.score);
+    assert.equal(stored.jobSuitabilityStatus, stored.careerGuidance.jobSuitability.status);
+    assert.ok(stored.jobSuitabilityScore === null || (stored.jobSuitabilityScore >= 0 && stored.jobSuitabilityScore <= 100));
+    for (const field of ['resumeQualityScore', 'jobMatchScore', 'skillReadinessScore', 'atsScoreProxy', 'semanticSimilarity']) {
+      assert.equal(stored[field], null, `${field} must not be populated for new job suitability analyses.`);
     }
-    assert.equal(typeof stored.targetSkillCount, 'number');
-    assert.equal(typeof stored.practicalEvidenceSkillCount, 'number');
-    assert.equal(typeof stored.atsScoreProxy, 'number');
-    assert.equal(typeof stored.semanticSimilarity, 'number');
     assert.equal(stored.resumeText, undefined);
     assert.equal(stored.jobDescription, undefined);
     assert.equal(stored.filePath, undefined);
@@ -101,7 +98,24 @@ async function main() {
     const ownDetail = await fetch(`${baseUrl}/api/resume/${analysisId}`, {
       headers: { Authorization: `Bearer ${studentToken}` },
     });
+    const ownDetailPayload = await ownDetail.json();
     assert.equal(ownDetail.status, 200);
+    assert.equal(ownDetail.headers.get('content-type'), 'application/json; charset=utf-8');
+    assert.equal(ownDetailPayload.data.jobSuitabilityScore, stored.jobSuitabilityScore);
+    assert.equal(ownDetailPayload.data.atsScoreProxy, undefined);
+    const ownReport = await fetch(`${baseUrl}/api/resume/${analysisId}/report`, {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    });
+    const reportBytes = Buffer.from(await ownReport.arrayBuffer());
+    assert.equal(ownReport.status, 200);
+    assert.equal(ownReport.headers.get('content-type'), 'application/pdf');
+    assert.match(ownReport.headers.get('content-disposition'), /attachment; filename="synthetic-test-resume-analysis\.pdf"/);
+    assert.ok(reportBytes.subarray(0, 5).equals(Buffer.from('%PDF-')));
+
+    const hiddenReport = await fetch(`${baseUrl}/api/resume/${analysisId}/report`, {
+      headers: { Authorization: `Bearer ${otherStudentToken}` },
+    });
+    assert.equal(hiddenReport.status, 404, 'Other users must not download the analysis report.');
     const ownDelete = await fetch(`${baseUrl}/api/resume/${analysisId}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${studentToken}` },
@@ -109,7 +123,7 @@ async function main() {
     assert.equal(ownDelete.status, 200);
     assert.equal((await ResumeAnalysis.findById(analysisId).lean()), null, 'Owner deletion must remove the history record.');
 
-    console.log('MongoDB verified: analysis saved for authenticated owner, history isolation, cross-user 404s, owner detail/delete, and no resume/JD persistence.');
+    console.log('MongoDB verified: authenticated owner persistence, history/report isolation, PDF delivery, cross-user 404s, owner detail/delete, and no full resume/JD persistence.');
   } finally {
     if (server) {
       server.closeAllConnections?.();

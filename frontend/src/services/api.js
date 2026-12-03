@@ -12,6 +12,7 @@ export class ApiError extends Error {
 }
 
 async function sendRequest(path, options, token) {
+  const { responseType, ...fetchOptions } = options;
   const headers = new Headers(options.headers || {});
   if (token) headers.set('Authorization', 'Bearer ' + token);
 
@@ -23,7 +24,7 @@ async function sendRequest(path, options, token) {
 
   try {
     return await fetch(API_BASE_URL + path, {
-      ...options,
+      ...fetchOptions,
       credentials: 'include',
       headers,
       body,
@@ -33,8 +34,12 @@ async function sendRequest(path, options, token) {
   }
 }
 
-async function parseResponse(response) {
+async function parseResponse(response, responseType) {
   const contentType = response.headers.get('content-type') || '';
+  if (responseType === 'blob' && response.ok) {
+    return { data: await response.blob(), headers: response.headers };
+  }
+
   const responseText = await response.text();
   let payload = null;
   if (responseText) {
@@ -93,5 +98,5 @@ export async function apiRequest(path, options = {}) {
     if (response.status === 401) authService.clearSession();
   }
 
-  return parseResponse(response);
+  return parseResponse(response, options.responseType);
 }

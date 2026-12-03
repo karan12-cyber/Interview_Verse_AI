@@ -112,7 +112,13 @@ It prints structured JSON and writes `reports/sample_prediction_test_example.jso
 python -m src.predict --resume-file path\to\resume.txt --job-description-file path\to\job.txt
 ```
 
-The Ridge artifact predicts the dataset's ATS score from resume text alone, so the response labels it `ats_score_proxy` and leaves `compatibility_score` null. Sentence-BERT cosine similarity and literal skill phrase matches are separate signals. The skill dictionary is sourced from explicit skill-list fields in the supplied job/resume dataset, is not independently human-verified, and only establishes that a phrase appears in the input text.
+The CLI retains its dataset-model diagnostics for research; they are not used as a job suitability score. The student-facing Node API returns the evidence-based `career_guidance` result and does not expose ATS proxy or semantic cosine metrics. The categorized skill dictionary in `src/skills_dictionary.json` is curated with explicit aliases. Phrase detection shows text evidence only and does not verify skill proficiency.
+
+## Job-specific student report
+
+`src/job_guidance.py` compares the extracted resume text with the required job description. It identifies required and preferred skills, responsibilities, experience, education, tools, and relevant keywords. Skill groups only include phrases detected in the supplied JD, and aliases such as JS/JavaScript, React.js/React, Node/Node.js, and Postgres/PostgreSQL map to one canonical skill.
+
+The Job Suitability percentage is weighted evidence coverage: each required skill is worth 3 points, each preferred skill 1 point, and each responsibility, experience, or education requirement 2 points. A partial responsibility match earns half credit. No percentage is returned when the JD has no assessable requirements. The score is not a hiring probability. Guidance includes resume edits with placeholders, technical topics, evidence-grounded interview prompts, role-related coding practice, and a seven-day roadmap. Short evidence excerpts have email addresses and phone numbers removed before they are stored by Node.
 
 ## Run the private inference API
 
@@ -123,13 +129,13 @@ Copy-Item .env.example .env
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 ```
 
-The Node.js backend calls `POST /analyze` with a PDF/DOCX `file` and a `job_description` multipart field plus the shared service token. FastAPI validates the archive/file, extracts text in memory, and returns inference output; it never writes the resume or extracted text to disk or MongoDB. Scanned PDFs requiring OCR are currently unsupported. The first request loads the local model artifacts, so it can take longer than subsequent calls. `/health` reports only service availability.
+The Node.js backend calls `POST /analyze` with a PDF/DOCX `file` and a `job_description` multipart field plus the shared service token. FastAPI validates the archive/file, extracts text in memory, and returns inference output; it never writes the resume or extracted text to disk or MongoDB. It also provides an authenticated `POST /report` endpoint that renders saved, bounded career guidance as a real PDF in memory. Scanned PDFs requiring OCR are currently unsupported. The first request may take longer while local model artifacts load. `/health` reports only service availability.
 
 ## Environment variables
 
 | Variable | Purpose |
 | --- | --- |
-| `RESUME_ANALYZER_SERVICE_TOKEN` | Must match the private token in `backend/.env`; protects `/analyze` from direct unauthenticated calls |
+| `RESUME_ANALYZER_SERVICE_TOKEN` | Must match the private token in `backend/.env`; protects `/analyze` and `/report` from direct unauthenticated calls |
 | `RESUME_MAX_UPLOAD_BYTES` | Maximum upload size; defaults to 5 MiB |
 
 Never commit `.env` or credentials. MongoDB configuration belongs to the Node.js backend; this Python service does not connect to MongoDB.

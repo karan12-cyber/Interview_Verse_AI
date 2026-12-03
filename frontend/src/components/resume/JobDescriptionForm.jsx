@@ -9,7 +9,7 @@ function JobDescriptionForm({ value, onChange, error, isWorking, inputRef }) {
         <div>
           <p className="resume-eyebrow">Step 2 · Required</p>
           <h3 id="resume-job-title">Target job description</h3>
-          <p>Compare the resume with this role using the configured analysis models and skill dictionary.</p>
+          <p>Use the actual job requirements to check your resume evidence and plan your preparation.</p>
         </div>
         <span className="resume-step-icon resume-step-icon--violet" aria-hidden="true"><BriefcaseBusiness size={19} /></span>
       </div>
@@ -38,7 +38,7 @@ function JobDescriptionForm({ value, onChange, error, isWorking, inputRef }) {
 
       <div className="resume-analysis-note">
         <Sparkles size={16} aria-hidden="true" />
-        <p><strong>Scores are separate.</strong> Resume Quality checks resume sections, Job Match compares listed skill phrases, and Skill Readiness checks for those skills in Projects or Experience. Text matches do not prove proficiency or predict hiring.</p>
+        <p><strong>Job suitability is an evidence-based estimate.</strong> It compares skills and requirements in this description with text found in your resume. A text match does not prove proficiency or predict hiring.</p>
       </div>
 
       <button className="resume-button resume-button--primary resume-analyze-button" type="submit" disabled={isWorking}>

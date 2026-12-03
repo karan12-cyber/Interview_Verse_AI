@@ -24,6 +24,7 @@ app.use(
       return callback(new Error('Not allowed by CORS'));
     },
     credentials: true,
+    exposedHeaders: ['Content-Disposition'],
   })
 );
 
@@ -49,7 +50,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/resume', resumeRoutes);
 
 app.use((err, _req, res, _next) => {
-  const status = err.status || 500;
+  const status = err.status || err.statusCode || 500;
   res.status(status).json({
     success: false,
     message: err.message || 'Internal server error.',

@@ -33,10 +33,6 @@ function formatDate(value) {
     : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
 }
 
-function formatScore(value) {
-  return typeof value === 'number' ? `${Number(value.toFixed(2)).toString()}/100` : 'N/A';
-}
-
 function ResumeAnalyzer() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -47,6 +43,7 @@ function ResumeAnalyzer() {
   const [requestError, setRequestError] = useState('');
   const [analysisRecord, setAnalysisRecord] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -155,7 +152,7 @@ function ResumeAnalyzer() {
       setHistoryError('');
       setHistoryPage(1);
       setHistoryRevision((revision) => revision + 1);
-      setActionMessage('Analysis complete. The result and safe summary signals were saved to your account history.');
+      setActionMessage('Analysis complete. Your report was saved to your account history.');
     } catch (error) {
       if (!handleUnauthorized(error)) setRequestError(error.message || 'The resume could not be analyzed. Try again.');
     } finally {
@@ -198,27 +195,18 @@ function ResumeAnalyzer() {
     }
   };
 
-  const handleClear = () => {
-    setAnalysisRecord(null);
+  const handleDownload = async () => {
+    if (!analysis) return;
+    setIsDownloading(true);
     setActionMessage('');
-    setRequestError('');
-  };
-
-  const handleCopySuggestions = async () => {
-    const content = analysis.improvementSuggestions
-      .map((item) => `- ${item.suggestion || item.skill}`)
-      .join('\n');
     try {
-      await navigator.clipboard.writeText(content);
-      setActionMessage('Suggestions copied to the clipboard.');
-    } catch {
-      setActionMessage('Clipboard access is unavailable. Use Download report to save the full analysis.');
+      await downloadAnalysisReport(analysis);
+      setActionMessage('PDF report downloaded.');
+    } catch (error) {
+      if (!handleUnauthorized(error)) setActionMessage(error.message || 'The PDF report could not be downloaded. Try again.');
+    } finally {
+      setIsDownloading(false);
     }
-  };
-
-  const handleAnotherRole = () => {
-    jobDescriptionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    jobDescriptionRef.current?.focus({ preventScroll: true });
   };
 
   return (
@@ -229,7 +217,7 @@ function ResumeAnalyzer() {
           <div>
             <p className="resume-eyebrow">Career toolkit</p>
             <h2>AI Resume Analyzer</h2>
-            <p>Review model signals, compare detected skills, and get evidence-based suggestions for a target role.</p>
+            <p>Compare your resume with a job description and get practical, evidence-based preparation guidance.</p>
           </div>
         </div>
         <span className="resume-local-badge"><LockKeyhole size={14} /> Private analysis</span>
@@ -261,13 +249,13 @@ function ResumeAnalyzer() {
       {requestError && <p className="resume-request-error" role="alert">{requestError}</p>}
       <p className="resume-local-disclaimer">
         <LockKeyhole size={14} aria-hidden="true" />
-        The private analyzer processes your upload in memory. It stores the file name and analysis signals in your account history, not the resume, extracted text, or job description.
+        Your resume and full job description are processed in memory and not saved. Your account history keeps the file name, suitability results, and short evidence excerpts with email addresses and phone numbers removed.
       </p>
 
       {isAnalyzing && (
         <div className="resume-processing" role="status" aria-live="polite">
           <span className="resume-spinner" aria-hidden="true" />
-          <div><strong>Analyzing resume</strong><span>Uploading the document and waiting for the configured models. The first analysis may take longer while models load.</span></div>
+          <div><strong>Analyzing resume</strong><span>Comparing resume evidence with the job description. The first analysis may take longer while the analyzer starts.</span></div>
         </div>
       )}
 
@@ -278,10 +266,8 @@ function ResumeAnalyzer() {
           actionMessage={actionMessage}
           canReanalyze={Boolean(file)}
           onReanalyze={() => handleAnalyze()}
-          onDownload={() => downloadAnalysisReport(analysis)}
-          onClear={handleClear}
-          onCopy={handleCopySuggestions}
-          onAnotherRole={handleAnotherRole}
+          onDownload={handleDownload}
+          isDownloading={isDownloading}
         />
       )}
 
@@ -290,7 +276,7 @@ function ResumeAnalyzer() {
           <div><p className="resume-eyebrow">Your account</p><h3 id="resume-history-title">Resume analysis history</h3></div>
           <span>{historyPagination.total} saved</span>
         </div>
-        <p className="resume-history__footnote">Saved analyses contain result signals and the uploaded file name. Resume files and job descriptions are not stored.</p>
+        <p className="resume-history__footnote">Resume files and full job descriptions are not stored. Reports keep short evidence excerpts with email addresses and phone numbers removed.</p>
         {historyError && <p className="resume-history__message" role="alert">{historyError}</p>}
         {historyLoading ? <p className="resume-history__message" role="status">Loading saved analyses…</p> : history.length ? (
           <>
@@ -301,10 +287,9 @@ function ResumeAnalyzer() {
                     <strong>{item.fileName}</strong>
                     <small>{formatDate(item.uploadedAt)} &middot; {item.status}</small>
                   </span>
-                  <span className="resume-history__scores" aria-label="Saved analysis scores">
-                    <span><small>Resume quality</small><strong>{formatScore(item.resumeQualityScore)}</strong></span>
-                    <span><small>Job match</small><strong>{formatScore(item.jobMatchScore)}</strong></span>
-                    <span><small>Skill readiness</small><strong>{formatScore(item.skillReadinessScore)}</strong></span>
+                  <span className="resume-history__suitability" aria-label="Saved job suitability">
+                    <small>Job suitability</small>
+                    <strong>{typeof item.jobSuitabilityScore === 'number' ? `${item.jobSuitabilityScore}% · ${item.jobSuitabilityStatus || 'Match'}` : 'Older report'}</strong>
                   </span>
                   <div className="resume-history__actions">
                     <button

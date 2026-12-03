@@ -61,7 +61,7 @@ const state = {
   aggregateFilters: [],
 };
 
-const upstreamCapture = { requests: 0, authorization: null, body: Buffer.alloc(0) };
+const upstreamCapture = { requests: 0, reportRequests: 0, authorization: null, body: Buffer.alloc(0), reportBody: null };
 let analyzerStubServer;
 
 function sameId(left, right) {
@@ -242,6 +242,16 @@ test.before(async () => {
         upstreamCapture.requests += 1;
         upstreamCapture.authorization = req.headers['x-resume-service-token'];
         upstreamCapture.body = Buffer.concat(chunks);
+        if (req.url === '/report') {
+          upstreamCapture.reportRequests += 1;
+          upstreamCapture.reportBody = JSON.parse(upstreamCapture.body.toString('utf8'));
+          res.writeHead(200, {
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': 'attachment; filename="test-analysis.pdf"',
+          });
+          res.end(Buffer.from('%PDF-1.7\nMock report'));
+          return;
+        }
         res.writeHead(upstreamCapture.authorization === process.env.RESUME_ANALYZER_SERVICE_TOKEN ? 200 : 401, {
           'Content-Type': 'application/json',
         });
@@ -267,6 +277,28 @@ test.before(async () => {
             missing_from_resume: [{ skill: 'Excel', job_description_evidence: 'Excel' }],
             resume_only: [],
             dictionary: { id: 'test-dictionary', term_count: 2, verification_status: 'Test fixture.', method: 'Literal phrase test.' },
+          },
+          career_guidance: {
+            job_requirements: {
+              job_title: 'Backend Developer',
+              required_skills: [{ skill: 'SQL', category: 'Databases', priority: 'required', job_description_evidence: 'SQL' }],
+              preferred_skills: [{ skill: 'Excel', category: 'Developer Tools', priority: 'preferred', job_description_evidence: 'Excel' }],
+              responsibilities: [], experience: [], education: [], tools_and_technologies: [], important_keywords: ['SQL'],
+            },
+            job_suitability: {
+              score: 75, status: 'Good Match', explanation: 'Resume evidence matched three of four requirements.',
+              method: 'Weighted evidence coverage.', matched_requirement_count: 3, assessable_requirement_count: 4,
+              missing_requirements: [{ kind: 'skill', text: 'Excel', skill: 'Excel', priority: 'preferred', status: 'not_detected', job_description_evidence: 'Excel' }],
+            },
+            skill_match: {
+              in_resume: [{ skill: 'SQL', category: 'Databases', priority: 'required', resume_evidence: 'SQL', job_description_evidence: 'SQL' }],
+              missing_from_resume: [{ skill: 'Excel', category: 'Developer Tools', priority: 'preferred', job_description_evidence: 'Excel' }],
+              resume_only: [], interpretation: 'Not detected is not proof of missing ability.',
+            },
+            resume_improvements: [],
+            preparation: {
+              technical_topics: [], interview_questions: [], coding_practice: [], roadmap: [],
+            },
           },
           evidence: { strengths: [], improvement_suggestions: [] },
           model_availability: { ats_score_proxy: true, semantic_similarity: true, resume_category: true, skill_dictionary: true },
@@ -473,33 +505,26 @@ test('resume analysis authenticates, forwards a bounded upload, and stores only 
   assert.equal(created.status, 'completed');
   assert.equal(created.score, null);
   assert.equal(created.scoreSource, 'none');
-  if (useRealResumeAnalyzer) {
-    assert.equal(typeof created.resumeQualityScore, 'number');
-    assert.ok(created.resumeQualityScore >= 0 && created.resumeQualityScore <= 100);
-    assert.equal(typeof created.jobMatchScore, 'number');
-    assert.ok(created.jobMatchScore >= 0 && created.jobMatchScore <= 100);
-    assert.equal(typeof created.skillReadinessScore, 'number');
-    assert.ok(created.skillReadinessScore >= 0 && created.skillReadinessScore <= 100);
-    assert.equal(typeof created.targetSkillCount, 'number');
-    assert.equal(typeof created.practicalEvidenceSkillCount, 'number');
-  } else {
-    assert.equal(created.resumeQualityScore, 75);
-    assert.equal(created.jobMatchScore, 50);
-    assert.equal(created.skillReadinessScore, 0);
-    assert.equal(created.targetSkillCount, 2);
-    assert.equal(created.practicalEvidenceSkillCount, 0);
-  }
-  assert.equal(typeof created.atsScoreProxy, 'number');
-  assert.equal(typeof created.semanticSimilarity, 'number');
+  assert.equal(created.jobSuitabilityScore, created.careerGuidance.jobSuitability.score);
+  assert.equal(created.jobSuitabilityStatus, created.careerGuidance.jobSuitability.status);
+  assert.equal(created.atsScoreProxy, null);
+  assert.equal(created.semanticSimilarity, null);
+  assert.equal(created.resumeQualityScore, null);
+  assert.equal(created.jobMatchScore, null);
+  assert.equal(created.skillReadinessScore, null);
   assert.equal(created.resumeText, undefined);
   assert.equal(created.jobDescription, undefined);
   assert.equal(created.filePath, undefined);
-  assert.ok(created.matchedSkills.includes(useRealResumeAnalyzer ? 'communication' : 'SQL'));
+  assert.ok(created.matchedSkills.some((skill) => skill.toLowerCase() === (useRealResumeAnalyzer ? 'communication' : 'sql')));
   assert.equal(String(result.body.data.id), String(created._id));
-  assert.equal(result.body.data.analysis.scores.compatibility_score, null);
-  assert.equal(result.body.data.analysis.scores.resume_quality.value, created.resumeQualityScore);
-  assert.equal(result.body.data.analysis.scores.job_match.value, created.jobMatchScore);
-  assert.equal(result.body.data.analysis.scores.skill_readiness.value, created.skillReadinessScore);
+  assert.equal(result.body.data.jobSuitabilityScore, created.jobSuitabilityScore);
+  assert.equal(result.body.data.careerGuidance.jobSuitability.score, created.jobSuitabilityScore);
+  assert.equal(result.body.data.careerGuidance.jobSuitability.status, created.jobSuitabilityStatus);
+  assert.equal(result.body.data.atsScoreProxy, undefined);
+  assert.equal(result.body.data.semanticSimilarity, undefined);
+  assert.equal(result.body.data.resumeQualityScore, undefined);
+  assert.equal(result.body.data.jobMatchScore, undefined);
+  assert.equal(result.body.data.skillReadinessScore, undefined);
   assert.equal(JSON.stringify(result.body).includes('TEST RESUME'), false);
 
   if (!useRealResumeAnalyzer) {
@@ -518,19 +543,36 @@ test('resume analysis authenticates, forwards a bounded upload, and stores only 
 
   const detail = await request('/api/resume/' + String(created._id), authorized());
   assert.equal(detail.status, 200);
-  assert.equal(detail.body.data.atsScoreProxy, created.atsScoreProxy);
-  assert.equal(detail.body.data.resumeQualityScore, created.resumeQualityScore);
-  assert.equal(detail.body.data.jobMatchScore, created.jobMatchScore);
-  assert.equal(detail.body.data.skillReadinessScore, created.skillReadinessScore);
+  assert.equal(detail.body.data.jobSuitabilityScore, created.jobSuitabilityScore);
+  assert.equal(detail.body.data.careerGuidance.jobSuitability.status, created.jobSuitabilityStatus);
+  assert.equal(detail.body.data.atsScoreProxy, undefined);
   assert.equal(JSON.stringify(detail.body).includes('TEST RESUME'), false);
+
+  const reportRequestsBefore = upstreamCapture.reportRequests;
+  const reportResponse = await fetch(`${baseUrl}/api/resume/${String(created._id)}/report`, {
+    headers: { Authorization: 'Bearer ' + authToken },
+  });
+  const reportPdf = Buffer.from(await reportResponse.arrayBuffer());
+  assert.equal(reportResponse.status, 200);
+  assert.equal(reportResponse.headers.get('content-type'), 'application/pdf');
+  const expectedReportFile = useRealResumeAnalyzer ? 'synthetic-test-resume-analysis.pdf' : 'test-resume-analysis.pdf';
+  assert.equal(reportResponse.headers.get('content-disposition'), `attachment; filename="${expectedReportFile}"`);
+  assert.equal(reportPdf.subarray(0, 5).toString('ascii'), '%PDF-');
+  assert.equal(upstreamCapture.reportRequests, reportRequestsBefore + (useRealResumeAnalyzer ? 0 : 1));
+  if (!useRealResumeAnalyzer) {
+    assert.equal(upstreamCapture.authorization, process.env.RESUME_ANALYZER_SERVICE_TOKEN);
+    assert.equal(upstreamCapture.reportBody?.careerGuidance?.jobSuitability?.score, created.jobSuitabilityScore);
+  }
 
   const privateId = new mongoose.Types.ObjectId();
   const privateRecord = { _id: privateId, userId: otherStudentId, fileName: 'private-analysis.docx', status: 'completed', createdAt: now };
   state.resumes.push(privateRecord);
   const privateDetail = await request('/api/resume/' + String(privateId), authorized());
   const privateDelete = await request('/api/resume/' + String(privateId), authorized({ method: 'DELETE' }));
+  const privateReport = await fetch(`${baseUrl}/api/resume/${String(privateId)}/report`, { headers: { Authorization: 'Bearer ' + authToken } });
   assert.equal(privateDetail.status, 404);
   assert.equal(privateDelete.status, 404);
+  assert.equal(privateReport.status, 404);
   assert.equal(state.resumes.some((item) => sameId(item._id, privateId)), true);
 
   const deleted = await request('/api/resume/' + String(created._id), authorized({ method: 'DELETE' }));

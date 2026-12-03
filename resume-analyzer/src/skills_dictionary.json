@@ -1,1427 +1,699 @@
 {
-  "dictionary_id": "interviewverse-dataset-skills-v1",
-  "source_dataset": "data/processed/job_resume_fit_cleaned.csv",
-  "source_columns": [
-    "job_required_skills",
-    "resume_skill_list"
+  "dictionary_id": "interviewverse-curated-skills-v2",
+  "verification_status": "Curated technical and professional skill phrases with explicit aliases. Phrase detection only shows text evidence, not verified proficiency.",
+  "matching_method": "Unicode-normalized, case-insensitive phrase matching with word boundaries. Aliases map to one canonical skill. Generic resume words are excluded.",
+  "categories": [
+    {
+      "name": "Programming Languages",
+      "skills": [
+        {
+          "name": "Python",
+          "aliases": [
+            "Py"
+          ]
+        },
+        {
+          "name": "JavaScript",
+          "aliases": [
+            "JS",
+            "ECMAScript"
+          ]
+        },
+        {
+          "name": "TypeScript",
+          "aliases": [
+            "TS"
+          ]
+        },
+        {
+          "name": "Java",
+          "aliases": []
+        },
+        {
+          "name": "C",
+          "aliases": [
+            "C programming"
+          ]
+        },
+        {
+          "name": "C++",
+          "aliases": [
+            "CPP",
+            "C plus plus"
+          ]
+        },
+        {
+          "name": "C#",
+          "aliases": [
+            "C sharp"
+          ]
+        },
+        {
+          "name": "Go",
+          "aliases": [
+            "Golang"
+          ]
+        },
+        {
+          "name": "PHP",
+          "aliases": []
+        },
+        {
+          "name": "Ruby",
+          "aliases": []
+        },
+        {
+          "name": "Swift",
+          "aliases": []
+        },
+        {
+          "name": "Kotlin",
+          "aliases": []
+        },
+        {
+          "name": "Dart",
+          "aliases": []
+        },
+        {
+          "name": "Rust",
+          "aliases": []
+        },
+        {
+          "name": "Scala",
+          "aliases": []
+        }
+      ]
+    },
+    {
+      "name": "Frontend Technologies",
+      "skills": [
+        {
+          "name": "HTML",
+          "aliases": [
+            "HTML5"
+          ]
+        },
+        {
+          "name": "CSS",
+          "aliases": [
+            "CSS3"
+          ]
+        },
+        {
+          "name": "Sass",
+          "aliases": [
+            "SCSS"
+          ]
+        },
+        {
+          "name": "Tailwind CSS",
+          "aliases": [
+            "Tailwind"
+          ]
+        },
+        {
+          "name": "Bootstrap",
+          "aliases": []
+        },
+        {
+          "name": "CSS Grid",
+          "aliases": []
+        },
+        {
+          "name": "Flexbox",
+          "aliases": [
+            "CSS Flexbox"
+          ]
+        },
+        {
+          "name": "Responsive Web Design",
+          "aliases": [
+            "responsive design"
+          ]
+        },
+        {
+          "name": "Web Accessibility",
+          "aliases": [
+            "accessibility",
+            "WCAG"
+          ]
+        },
+        {
+          "name": "Progressive Web Apps",
+          "aliases": [
+            "PWA"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Backend Technologies",
+      "skills": [
+        {
+          "name": "Node.js",
+          "aliases": [
+            "Node",
+            "NodeJS",
+            "Node JS"
+          ]
+        },
+        {
+          "name": "REST APIs",
+          "aliases": [
+            "REST API",
+            "RESTful APIs",
+            "REST"
+          ]
+        },
+        {
+          "name": "GraphQL",
+          "aliases": []
+        },
+        {
+          "name": "API Design",
+          "aliases": [
+            "API development"
+          ]
+        },
+        {
+          "name": "Microservices",
+          "aliases": [
+            "microservice architecture"
+          ]
+        },
+        {
+          "name": "WebSockets",
+          "aliases": [
+            "WebSocket"
+          ]
+        },
+        {
+          "name": "Authentication",
+          "aliases": [
+            "authentication systems"
+          ]
+        },
+        {
+          "name": "OAuth 2.0",
+          "aliases": [
+            "OAuth"
+          ]
+        },
+        {
+          "name": "JSON Web Tokens",
+          "aliases": [
+            "JWT",
+            "JSON Web Token"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Databases",
+      "skills": [
+        {
+          "name": "SQL",
+          "aliases": [
+            "Structured Query Language"
+          ]
+        },
+        {
+          "name": "PostgreSQL",
+          "aliases": [
+            "Postgres"
+          ]
+        },
+        {
+          "name": "MySQL",
+          "aliases": []
+        },
+        {
+          "name": "MongoDB",
+          "aliases": [
+            "Mongo"
+          ]
+        },
+        {
+          "name": "Redis",
+          "aliases": []
+        },
+        {
+          "name": "SQLite",
+          "aliases": []
+        },
+        {
+          "name": "Oracle Database",
+          "aliases": [
+            "Oracle DB"
+          ]
+        },
+        {
+          "name": "Microsoft SQL Server",
+          "aliases": [
+            "SQL Server",
+            "MSSQL"
+          ]
+        },
+        {
+          "name": "DynamoDB",
+          "aliases": [
+            "Amazon DynamoDB"
+          ]
+        },
+        {
+          "name": "Elasticsearch",
+          "aliases": [
+            "Elastic Search"
+          ]
+        },
+        {
+          "name": "Firestore",
+          "aliases": [
+            "Cloud Firestore"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Frameworks",
+      "skills": [
+        {
+          "name": "React",
+          "aliases": [
+            "React.js",
+            "ReactJS"
+          ]
+        },
+        {
+          "name": "Angular",
+          "aliases": [
+            "Angular.js",
+            "AngularJS"
+          ]
+        },
+        {
+          "name": "Vue.js",
+          "aliases": [
+            "Vue",
+            "VueJS"
+          ]
+        },
+        {
+          "name": "Next.js",
+          "aliases": [
+            "NextJS"
+          ]
+        },
+        {
+          "name": "Svelte",
+          "aliases": []
+        },
+        {
+          "name": "Express.js",
+          "aliases": [
+            "Express",
+            "ExpressJS"
+          ]
+        },
+        {
+          "name": "NestJS",
+          "aliases": [
+            "Nest.js"
+          ]
+        },
+        {
+          "name": "Django",
+          "aliases": []
+        },
+        {
+          "name": "Flask",
+          "aliases": []
+        },
+        {
+          "name": "FastAPI",
+          "aliases": []
+        },
+        {
+          "name": "Spring Boot",
+          "aliases": [
+            "Spring"
+          ]
+        },
+        {
+          "name": "ASP.NET Core",
+          "aliases": [
+            "ASP.NET"
+          ]
+        },
+        {
+          "name": ".NET",
+          "aliases": [
+            "dotnet"
+          ]
+        },
+        {
+          "name": "Laravel",
+          "aliases": []
+        },
+        {
+          "name": "Ruby on Rails",
+          "aliases": [
+            "Rails"
+          ]
+        },
+        {
+          "name": "TensorFlow",
+          "aliases": []
+        },
+        {
+          "name": "PyTorch",
+          "aliases": [
+            "Torch"
+          ]
+        },
+        {
+          "name": "scikit-learn",
+          "aliases": [
+            "sklearn"
+          ]
+        },
+        {
+          "name": "Pandas",
+          "aliases": []
+        },
+        {
+          "name": "NumPy",
+          "aliases": [
+            "Numerical Python"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Developer Tools",
+      "skills": [
+        {
+          "name": "Git",
+          "aliases": []
+        },
+        {
+          "name": "GitHub",
+          "aliases": []
+        },
+        {
+          "name": "GitLab",
+          "aliases": []
+        },
+        {
+          "name": "Visual Studio Code",
+          "aliases": [
+            "VS Code",
+            "Vscode"
+          ]
+        },
+        {
+          "name": "Postman",
+          "aliases": []
+        },
+        {
+          "name": "Swagger",
+          "aliases": [
+            "OpenAPI"
+          ]
+        },
+        {
+          "name": "npm",
+          "aliases": []
+        },
+        {
+          "name": "Yarn",
+          "aliases": []
+        },
+        {
+          "name": "pnpm",
+          "aliases": []
+        },
+        {
+          "name": "Maven",
+          "aliases": []
+        },
+        {
+          "name": "Gradle",
+          "aliases": []
+        },
+        {
+          "name": "Bash",
+          "aliases": [
+            "Shell scripting"
+          ]
+        },
+        {
+          "name": "Linux",
+          "aliases": []
+        },
+        {
+          "name": "Jira",
+          "aliases": []
+        },
+        {
+          "name": "Power BI",
+          "aliases": [
+            "PowerBI"
+          ]
+        },
+        {
+          "name": "Tableau",
+          "aliases": []
+        },
+        {
+          "name": "Figma",
+          "aliases": []
+        },
+        {
+          "name": "Microsoft Excel",
+          "aliases": [
+            "Excel"
+          ]
+        },
+        {
+          "name": "Google Sheets",
+          "aliases": []
+        }
+      ]
+    },
+    {
+      "name": "Cloud and DevOps",
+      "skills": [
+        {
+          "name": "AWS",
+          "aliases": [
+            "Amazon Web Services"
+          ]
+        },
+        {
+          "name": "Microsoft Azure",
+          "aliases": [
+            "Azure"
+          ]
+        },
+        {
+          "name": "Google Cloud Platform",
+          "aliases": [
+            "GCP",
+            "Google Cloud"
+          ]
+        },
+        {
+          "name": "Docker",
+          "aliases": []
+        },
+        {
+          "name": "Kubernetes",
+          "aliases": [
+            "K8s"
+          ]
+        },
+        {
+          "name": "Terraform",
+          "aliases": []
+        },
+        {
+          "name": "Ansible",
+          "aliases": []
+        },
+        {
+          "name": "CI/CD",
+          "aliases": [
+            "continuous integration",
+            "continuous delivery"
+          ]
+        },
+        {
+          "name": "GitHub Actions",
+          "aliases": []
+        },
+        {
+          "name": "Jenkins",
+          "aliases": []
+        },
+        {
+          "name": "Azure DevOps",
+          "aliases": []
+        },
+        {
+          "name": "AWS Lambda",
+          "aliases": [
+            "Lambda"
+          ]
+        },
+        {
+          "name": "Amazon EC2",
+          "aliases": [
+            "AWS EC2",
+            "EC2"
+          ]
+        },
+        {
+          "name": "Amazon S3",
+          "aliases": [
+            "AWS S3",
+            "S3"
+          ]
+        },
+        {
+          "name": "AWS CloudFormation",
+          "aliases": [
+            "CloudFormation"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Testing",
+      "skills": [
+        {
+          "name": "Unit Testing",
+          "aliases": []
+        },
+        {
+          "name": "Integration Testing",
+          "aliases": []
+        },
+        {
+          "name": "End-to-End Testing",
+          "aliases": [
+            "E2E testing"
+          ]
+        },
+        {
+          "name": "Test-Driven Development",
+          "aliases": [
+            "TDD"
+          ]
+        },
+        {
+          "name": "Jest",
+          "aliases": []
+        },
+        {
+          "name": "Vitest",
+          "aliases": []
+        },
+        {
+          "name": "pytest",
+          "aliases": [
+            "PyTest"
+          ]
+        },
+        {
+          "name": "JUnit",
+          "aliases": []
+        },
+        {
+          "name": "Selenium",
+          "aliases": []
+        },
+        {
+          "name": "Cypress",
+          "aliases": []
+        },
+        {
+          "name": "Playwright",
+          "aliases": []
+        },
+        {
+          "name": "API Testing",
+          "aliases": []
+        },
+        {
+          "name": "Performance Testing",
+          "aliases": []
+        }
+      ]
+    },
+    {
+      "name": "Soft Skills",
+      "skills": [
+        {
+          "name": "Communication",
+          "aliases": [
+            "communication skills"
+          ]
+        },
+        {
+          "name": "Written Communication",
+          "aliases": []
+        },
+        {
+          "name": "Verbal Communication",
+          "aliases": []
+        },
+        {
+          "name": "Teamwork",
+          "aliases": [
+            "team collaboration"
+          ]
+        },
+        {
+          "name": "Leadership",
+          "aliases": []
+        },
+        {
+          "name": "Problem Solving",
+          "aliases": [
+            "problem-solving"
+          ]
+        },
+        {
+          "name": "Critical Thinking",
+          "aliases": []
+        },
+        {
+          "name": "Time Management",
+          "aliases": []
+        },
+        {
+          "name": "Project Management",
+          "aliases": []
+        },
+        {
+          "name": "Stakeholder Management",
+          "aliases": [
+            "stakeholder communication"
+          ]
+        },
+        {
+          "name": "Mentoring",
+          "aliases": [
+            "mentorship"
+          ]
+        },
+        {
+          "name": "Conflict Resolution",
+          "aliases": []
+        }
+      ]
+    }
   ],
-  "construction": {
-    "job_required_skills": "All distinct non-empty phrases in the explicit job_required_skills list field.",
-    "resume_skill_list": "Distinct phrases listed in at least 10 resume_skill_list rows; display form uses the most frequent observed casing.",
-    "excluded_exact_metadata_terms": [
-      "address",
-      "city",
-      "curriculum vitae",
-      "date of birth",
-      "email",
-      "mobile number",
-      "name",
-      "phone",
-      "postal code",
-      "resume",
-      "state",
-      "zip code"
-    ],
-    "matching": "Literal phrase match, Unicode NFKC and case-insensitive, with Unicode word-character boundaries. No stemming, fuzzy matching, or inferred synonyms."
-  },
-  "verification_status": "Dataset-sourced; not independently human-verified. Phrase presence is evidence of text mention, not verified proficiency.",
-  "term_count": 1396,
-  "terms": [
-    ".net",
-    "3d modeling",
-    "5s",
-    "a+",
-    "A/B testing",
-    "a/p",
-    "ability to work under pressure",
-    "access",
-    "accessibility standards",
-    "account management",
-    "account reconciliation",
-    "account reconciliations",
-    "account-based marketing",
-    "accountability",
-    "accounting",
-    "accounting operations",
-    "accounting software",
-    "accounts payable",
-    "accounts receivable",
-    "accounts receivables",
-    "accruals",
-    "accuracy",
-    "ACI",
-    "acquisitions",
-    "acrobat",
-    "active directory",
-    "active listening",
-    "ada",
-    "adaptability",
-    "adaptable",
-    "adaptive team player",
-    "administration",
-    "administrative",
-    "administrative duties",
-    "administrative skills",
-    "administrative support",
-    "adobe",
-    "adobe acrobat",
-    "Adobe Creative Suite",
-    "adobe dreamweaver",
-    "adobe illustrator",
-    "adobe indesign",
-    "adobe photoshop",
-    "adobe premiere",
-    "adp",
-    "adp payroll",
-    "advanced cardiac life support (ACLS)",
-    "advertising",
-    "advocacy",
-    "advocacy skills",
-    "aesthetic sensibility",
-    "agile",
-    "agricultural regulations",
-    "agricultural technology",
-    "aircraft maintenance",
-    "aircraft maintenance software",
-    "airworthiness standards",
-    "AISC",
-    "algebra",
-    "alternative dispute resolution",
-    "ambition",
-    "analysis",
-    "analytical",
-    "analytical reasoning",
-    "analytical skills",
-    "analytical thinking",
-    "analytics",
-    "android",
-    "animal welfare standards",
-    "ap",
-    "apache",
-    "api",
-    "appellate advocacy",
-    "ar",
-    "art",
-    "art handling",
-    "art market knowledge",
-    "articulate",
-    "artist relations",
-    "as400",
-    "ASC 740 income tax accounting",
-    "ASCE 7",
-    "ASE Master Technician certification",
-    "asp.net",
-    "assembly",
-    "assessment",
-    "assessment design",
-    "asset management",
-    "attention to detail",
-    "audit",
-    "audit coordination",
-    "auditing",
-    "audits",
-    "AutoCAD",
-    "automation",
-    "automotive business practices",
-    "automotive diagnostic software",
-    "automotive safety standards",
-    "automotive systems",
-    "aws",
-    "B2B sales",
-    "background checks",
-    "backup",
-    "baking",
-    "balance sheet",
-    "bank reconciliation",
-    "bank reconciliations",
-    "banking",
-    "banking platforms",
-    "basic life support (BLS)",
-    "behavior management",
-    "behavior modification",
-    "benefits",
-    "benefits administration",
-    "bilingual",
-    "billing",
-    "BIM software",
-    "biodiversity enhancement",
-    "biomechanics",
-    "bloomberg",
-    "blueprint reading",
-    "blueprints",
-    "body composition analysis",
-    "bookkeeping",
-    "BPO operations",
-    "brand development",
-    "brand management",
-    "branding",
-    "brochures",
-    "budget",
-    "budget analysis",
-    "budget development",
-    "budget forecasting",
-    "budget management",
-    "budget planning",
-    "budget preparation",
-    "budgeting",
-    "budgets",
-    "building codes",
-    "business acumen",
-    "business administration",
-    "business analysis",
-    "business development",
-    "business intelligence",
-    "business intelligence tools",
-    "business management",
-    "business objects",
-    "business operations",
-    "business process design",
-    "business process improvement",
-    "business strategy",
-    "business strategy frameworks",
-    "business transaction tax analysis",
-    "c",
-    "c#",
-    "c++",
-    "CAD",
-    "calculus",
-    "calibration",
-    "calibration methodologies",
-    "call and chat evaluations",
-    "call center",
-    "calm under pressure",
-    "campaign management",
-    "capacity planning",
-    "cardiac monitors",
-    "cardiovascular testing",
-    "carpentry",
-    "case management",
-    "case strategy development",
-    "cash flow",
-    "cash flow analysis",
-    "cash flow management",
-    "cash handling",
-    "cash management",
-    "cash register",
-    "cash registers",
-    "cashier",
-    "catering",
-    "central line placement",
-    "certified emergency nurse (CEN) credential",
-    "change management",
-    "change order management",
-    "charting",
-    "charts",
-    "chest tube insertion",
-    "cisco",
-    "cisco routers",
-    "cisco switches",
-    "cision",
-    "citrix",
-    "civil engineering",
-    "civil procedure",
-    "classroom management",
-    "cleaning",
-    "clerical",
-    "client communication",
-    "client engagement",
-    "client interaction",
-    "client management",
-    "client relations",
-    "client relationship building",
-    "client relationship management",
-    "client relationships",
-    "client retention",
-    "client satisfaction",
-    "client service",
-    "client-focused",
-    "clinical assessment",
-    "clinical documentation",
-    "closing",
-    "cloud computing",
-    "cloud platforms",
-    "cms",
-    "coaching",
-    "coding",
-    "cognos",
-    "cold calling",
-    "collaboration",
-    "collaborative",
-    "collection management",
-    "collections",
-    "color theory",
-    "commercial banking",
-    "commercial law",
-    "commercial loan products",
-    "commitment",
-    "commitment to diversity",
-    "commitment to professional development",
-    "commodity knowledge",
-    "communication",
-    "communication skills",
-    "communications",
-    "community engagement",
-    "community management",
-    "community outreach",
-    "community relations",
-    "compassion",
-    "compassionate",
-    "compensation",
-    "compensation and benefits",
-    "competitive",
-    "competitive analysis",
-    "complex problem solving",
-    "compliance",
-    "compliance management",
-    "composition",
-    "composure under pressure",
-    "computer applications",
-    "computer proficiency",
-    "computer skills",
-    "confidentiality",
-    "configuration management",
-    "conflict management",
-    "conflict resolution",
-    "construction",
-    "construction administration",
-    "construction contracts",
-    "construction drawings interpretation",
-    "construction law",
-    "construction management",
-    "construction methods",
-    "construction safety regulations",
-    "consultant",
-    "consultation",
-    "consultative sales",
-    "consultative selling",
-    "consulting",
-    "consulting methodologies",
-    "content",
-    "content calendar management",
-    "content creation",
-    "content development",
-    "content management",
-    "content marketing",
-    "continuous improvement",
-    "continuous learning",
-    "contract administration",
-    "contract management",
-    "contract negotiation",
-    "contract negotiations",
-    "contracts",
-    "cooking",
-    "cooking techniques",
-    "coordination",
-    "copywriting",
-    "corporate finance",
-    "corporate taxation",
-    "corrective exercise",
-    "cost accounting",
-    "cost analysis",
-    "cost control",
-    "cost estimating",
-    "cost estimation",
-    "cost forecasting",
-    "cost reduction",
-    "cost savings",
-    "costing",
-    "counseling",
-    "courteous demeanor",
-    "courtroom skills",
-    "cover cropping",
-    "cpa",
-    "CPA certification",
-    "CPM scheduling",
-    "cpr",
-    "cpr certification",
-    "cpr certified",
-    "CPR/AED certification",
-    "cpt",
-    "creative",
-    "creative problem solver",
-    "creative problem solving",
-    "creative thinking",
-    "creativity",
-    "credit",
-    "credit agreement covenants",
-    "credit analysis",
-    "credit underwriting",
-    "crisis communication",
-    "crisis intervention",
-    "crisis management",
-    "critical care interventions",
-    "critical thinker",
-    "critical thinking",
-    "crm",
-    "CRM (Salesforce)",
-    "CRM systems",
-    "crop production",
-    "crop rotation",
-    "cross-functional collaboration",
-    "crystal reports",
-    "CSS",
-    "culinary arts",
-    "culinary expertise",
-    "cultural awareness",
-    "cultural responsiveness",
-    "curation",
-    "curriculum design",
-    "curriculum development",
-    "customer care",
-    "customer engagement",
-    "customer focus",
-    "customer focused",
-    "customer interaction",
-    "customer loyalty",
-    "customer needs assessment",
-    "customer relations",
-    "customer relationship management",
-    "customer retention",
-    "customer satisfaction",
-    "customer service",
-    "customer service principles",
-    "customer support",
-    "customer-focused",
-    "customer-oriented",
-    "cybersecurity",
-    "data analysis",
-    "data analytics",
-    "data collection",
-    "data entry",
-    "data integrity",
-    "data interpretation",
-    "data management",
-    "data processing",
-    "data visualization tools",
-    "database",
-    "database management",
-    "database systems",
-    "databases",
-    "deadline-driven",
-    "deadline-oriented",
-    "deal closing",
-    "dealer management systems",
-    "decision making",
-    "decision-making",
-    "decisive",
-    "dedicated",
-    "dedication",
-    "deferred taxes",
-    "defibrillators",
-    "delivery",
-    "dell",
-    "dependability",
-    "dependable",
-    "depositions",
-    "design",
-    "design analytics",
-    "design systems",
-    "design thinking",
-    "designing",
-    "desktop publishing",
-    "desktop support",
-    "detail oriented",
-    "detail-oriented",
-    "development",
-    "dhcp",
-    "diagnostic procedures",
-    "dietary requirements knowledge",
-    "differentiated instruction",
-    "digital marketing",
-    "digital media",
-    "digital PR",
-    "diligence",
-    "diligent",
-    "diplomacy",
-    "direct mail",
-    "direct marketing",
-    "direction",
-    "disaster recovery",
-    "disaster recovery planning",
-    "discipline",
-    "disciplined",
-    "dns",
-    "document management",
-    "document review",
-    "documentation",
-    "documentation management",
-    "drafting",
-    "drafting pleadings and motions",
-    "dreamweaver",
-    "driver's license",
-    "due diligence",
-    "dynamic",
-    "e-commerce",
-    "eclipse",
-    "economics",
-    "editing",
-    "education",
-    "educational technology",
-    "eeo",
-    "effective communication",
-    "effective time management",
-    "efficiency",
-    "efficiency improvement",
-    "efficient",
-    "EKG",
-    "electrical systems",
-    "electronic discovery",
-    "electronic medical record systems",
-    "electronic medical records",
-    "electronics",
-    "email marketing",
-    "emergency medical equipment",
-    "emergency medications",
-    "emergency nursing pediatric course (ENPC)",
-    "emergency nursing protocols",
-    "empathy",
-    "employee development",
-    "employee engagement",
-    "employee management",
-    "employee relations",
-    "employee training",
-    "employment law",
-    "employment law compliance",
-    "emr",
-    "EMTALA compliance",
-    "encouragement",
-    "energetic",
-    "energetic work attitude",
-    "engagement",
-    "engineering",
-    "english",
-    "English language learners support",
-    "enterprise sales",
-    "enthusiasm",
-    "enthusiastic",
-    "entrepreneurial mindset",
-    "environmental compliance",
-    "epic",
-    "equipment maintenance",
-    "equipment operation",
-    "equity and inclusion",
-    "erp",
-    "ERP systems",
-    "essbase",
-    "estimating",
-    "ETABS",
-    "ethernet",
-    "ethical judgment",
-    "evaluation",
-    "event coordination",
-    "event management",
-    "event planning",
-    "Excel",
-    "excellent communication",
-    "exchange",
-    "execution",
-    "executive communications",
-    "exercise physiology",
-    "exhibition planning",
-    "expense reports",
-    "extremely organized",
-    "FAA Airframe and Powerplant (A&P) certificate",
-    "FAA audits",
-    "FAA regulations",
-    "facebook",
-    "facilitation",
-    "facility management",
-    "factiva",
-    "farm equipment operation",
-    "farm management software",
-    "fast learner",
-    "fast-paced environment",
-    "federal tax laws",
-    "feedback",
-    "Figma",
-    "filing",
-    "final cut pro",
-    "finance",
-    "financial",
-    "financial accounting",
-    "financial acumen",
-    "financial analysis",
-    "financial forecasting",
-    "financial management",
-    "financial modeling",
-    "financial planning",
-    "financial reporting",
-    "financial reports",
-    "financial services",
-    "financial statement analysis",
-    "financial statement interpretation",
-    "financial statement tax aspects",
-    "financial statements",
-    "financial statements preparation",
-    "financials",
-    "financing",
-    "firewall",
-    "firewalls",
-    "first aid",
-    "fitness assessments",
-    "fitness management software",
-    "fixed assets",
-    "flash",
-    "flexibility",
-    "flexible",
-    "fmla",
-    "focus",
-    "focused",
-    "food cost management",
-    "food handling",
-    "food preparation",
-    "food presentation",
-    "food production",
-    "food safety",
-    "food safety regulations",
-    "forecasting",
-    "forklift",
-    "forklift operation",
-    "forms",
-    "friendly",
-    "front-end development",
-    "ftp",
-    "fundraising",
-    "GAAP",
-    "gallery management",
-    "gap analysis",
-    "general accounting",
-    "general ledger",
-    "general ledger accounting",
-    "geometry",
-    "gis",
-    "gl",
-    "go-to-market strategy",
-    "goal oriented",
-    "goal setting",
-    "goal-oriented",
-    "google analytics",
-    "google docs",
-    "governance frameworks",
-    "government",
-    "gps",
-    "GPS guidance systems",
-    "grading",
-    "grant writing",
-    "grants",
-    "graphic design",
-    "graphing calculators",
-    "great plains",
-    "group fitness instruction",
-    "guidance",
-    "haccp",
-    "HACCP principles",
-    "hand tools",
-    "hardware",
-    "hardworking",
-    "hashtag strategies",
-    "health education",
-    "healthcare",
-    "high volume production",
-    "highly organized",
-    "hipaa",
-    "HIPAA compliance",
-    "hiring",
-    "honest",
-    "honesty",
-    "hootsuite",
-    "hospitality",
-    "hp",
-    "hr",
-    "HR analytics",
-    "hr policies",
-    "hris",
-    "HRIS systems",
-    "HTML",
-    "html5",
-    "human resource management",
-    "human resources",
-    "human resources management",
-    "human-computer interaction",
-    "hvac",
-    "hyperion",
-    "IBC",
-    "ibm",
-    "icd-10",
-    "icd-9",
-    "iep",
-    "iis",
-    "illustrator",
-    "implementation planning",
-    "independence",
-    "independent",
-    "independent work",
-    "independent worker",
-    "indesign",
-    "industry knowledge",
-    "industry-specific regulations",
-    "infection control",
-    "infection control standards",
-    "influence",
-    "influencer marketing",
-    "influencing",
-    "information security",
-    "information systems",
-    "information technology",
-    "infrastructure automation",
-    "ingredient sourcing",
-    "initiative",
-    "injury prevention",
-    "innovation",
-    "innovative",
-    "inspection",
-    "Inspection Authorization (IA)",
-    "instagram",
-    "installation",
-    "installation design",
-    "instruction",
-    "instructional design",
-    "insurance",
-    "integrated pest management",
-    "integrity",
-    "intellectual curiosity",
-    "interior design",
-    "internal controls",
-    "international tax",
-    "internet explorer",
-    "internet research",
-    "interpersonal",
-    "interpersonal communication",
-    "interpersonal skills",
-    "interviewing",
-    "intravenous access",
-    "intubation",
-    "inventory",
-    "inventory control",
-    "inventory management",
-    "investments",
-    "InVision",
-    "invoice processing",
-    "invoicing",
-    "ios",
-    "IPO preparation",
-    "iso",
-    "iso 9001",
-    "IT infrastructure management",
-    "IT policies and compliance",
-    "itil",
-    "IV pumps",
-    "java",
-    "JavaScript",
-    "jd edwards",
-    "jenkins",
-    "jira",
-    "job descriptions",
-    "journal entries",
-    "journalism",
-    "jquery",
-    "json",
-    "judgment",
-    "kaizen",
-    "kanban",
-    "keynote",
-    "kitchen equipment maintenance",
-    "kitchen management",
-    "kitchen management software",
-    "kitchen operations management",
-    "kronos",
-    "labor laws",
-    "labor relations",
-    "labor time standards",
-    "labview",
-    "lan",
-    "lawson",
-    "lead generation",
-    "leadership",
-    "leadership development",
-    "lean manufacturing",
-    "lean six sigma",
-    "learning management systems",
-    "LEED requirements",
-    "legal",
-    "legal compliance",
-    "legal documents",
-    "legal research",
-    "legal writing",
-    "lesson planning",
-    "lesson plans",
-    "liaison",
-    "lighting",
-    "linux",
-    "listening",
-    "litigation",
-    "livestock management",
-    "loan documentation",
-    "loan origination systems",
-    "loan structuring",
-    "local tax laws",
-    "logbook entries",
-    "logistics",
-    "logistics management",
-    "loss prevention",
-    "lotus notes",
-    "loyalty",
-    "mac",
-    "mac os",
-    "machinery",
-    "macros",
-    "mailchimp",
-    "maintenance",
-    "maintenance documentation",
-    "maintenance human factors",
-    "maintenance planning",
-    "maintenance programs",
-    "maintenance tracking systems",
-    "management",
-    "managing",
-    "manufacturer service requirements",
-    "market analysis",
-    "market research",
-    "marketing",
-    "marketing campaigns",
-    "marketing collateral",
-    "marketing communications",
-    "marketing materials",
-    "marketing strategies",
-    "marketing strategy",
-    "materials",
-    "math",
-    "mathematical software",
-    "mathematics",
-    "matlab",
-    "mcse",
-    "mechanical",
-    "mechanical design",
-    "mechanical engineering",
-    "media coaching",
-    "media measurement tools",
-    "media monitoring",
-    "media pitching",
-    "media planning",
-    "media relations",
-    "mediation",
-    "medicaid",
-    "medical billing",
-    "medical coding",
-    "medical records",
-    "medical terminology",
-    "medicare",
-    "medication administration",
-    "meeting planning",
-    "meetings",
-    "mentoring",
-    "mentorship",
-    "menu development",
-    "menu planning",
-    "merchandising",
-    "metrics",
-    "microsoft",
-    "microsoft access",
-    "Microsoft Excel",
-    "microsoft exchange",
-    "microsoft office",
-    "Microsoft Office Suite",
-    "microsoft outlook",
-    "Microsoft PowerPoint",
-    "Microsoft Project",
-    "microsoft publisher",
-    "microsoft suite",
-    "microsoft visio",
-    "microsoft windows",
-    "microsoft word",
-    "microstation",
-    "migration",
-    "minitab",
-    "mis",
-    "modeling",
-    "monitoring",
-    "monitoring tools",
-    "motivated",
-    "motivating",
-    "motivation",
-    "movement screening",
-    "ms access",
-    "ms excel",
-    "ms office",
-    "ms office suite",
-    "ms outlook",
-    "ms powerpoint",
-    "ms project",
-    "ms windows",
-    "ms word",
-    "multi-entity accounting",
-    "multi-state taxation",
-    "multi-task management",
-    "multi-tasker",
-    "multi-tasking",
-    "multiple communication channels",
-    "multitasking",
-    "mysql",
-    "natural leader",
-    "negotiating",
-    "negotiation",
-    "negotiation skills",
-    "negotiations",
-    "network",
-    "network administration",
-    "network architecture",
-    "network security",
-    "networking",
-    "new business development",
-    "new product development",
-    "nursing",
-    "nutrient management",
-    "nutrition",
-    "nutrition coaching",
-    "nutrition principles",
-    "office",
-    "office administration",
-    "office management",
-    "onboarding",
-    "online marketing",
-    "operating models",
-    "operations",
-    "operations management",
-    "optimization",
-    "oracle",
-    "oral communication",
-    "organic farming",
-    "organization",
-    "organizational",
-    "organizational assessments",
-    "organizational development",
-    "organizational readiness assessments",
-    "organizational skills",
-    "organizational structure design",
-    "organized",
-    "organizing",
-    "oscilloscopes",
-    "osha",
-    "osha compliance",
-    "OSHA regulations",
-    "OSHA requirements",
-    "outgoing",
-    "outlook",
-    "p&l",
-    "p&l management",
-    "packaging",
-    "painting",
-    "partnership management",
-    "parts inventory management",
-    "parts pricing",
-    "passion for art",
-    "passion for health and wellness",
-    "passion for teaching",
-    "patience",
-    "patient",
-    "patient assessment",
-    "patient care",
-    "patient education",
-    "payroll",
-    "payroll management",
-    "payroll processing",
-    "peachtree",
-    "pediatric advanced life support (PALS)",
-    "peer review",
-    "people management",
-    "people skills",
-    "people-oriented",
-    "peoplesoft",
-    "performance analysis",
-    "performance benchmarking",
-    "performance evaluation",
-    "performance evaluations",
-    "performance improvement",
-    "performance management",
-    "performance metrics",
-    "performance reviews",
-    "performance tuning",
-    "perl",
-    "permit coordination",
-    "permitting processes",
-    "persistence",
-    "personable",
-    "personal training",
-    "personal training certification",
-    "personnel",
-    "personnel management",
-    "persuasion",
-    "pesticide application",
-    "phlebotomy",
-    "photography",
-    "photoshop",
-    "php",
-    "physical stamina",
-    "pipeline management",
-    "pivot tables",
-    "pl/sql",
-    "PlanGrid",
-    "planning",
-    "plumbing",
-    "point-of-sale platforms",
-    "policies",
-    "policy development",
-    "portfolio management",
-    "portion control",
-    "pos",
-    "pos systems",
-    "positive attitude",
-    "positive reinforcement",
-    "power point",
-    "power tools",
-    "powerpoint",
-    "ppc",
-    "PR campaign development",
-    "pre-calculus",
-    "precision agriculture",
-    "presentation",
-    "presentation skills",
-    "presentations",
-    "press release writing",
-    "press releases",
-    "preventative maintenance",
-    "preventive maintenance",
-    "pricing",
-    "pricing strategies",
-    "Primavera P6",
-    "Principle",
-    "printers",
-    "prioritization",
-    "proactive",
-    "problem resolution",
-    "problem solver",
-    "problem solving",
-    "problem-solving",
-    "process development",
-    "process implementation",
-    "process improvement",
-    "process improvement methodologies",
-    "process improvements",
-    "processes",
-    "Procore",
-    "procurement",
-    "product development",
-    "product knowledge",
-    "product management",
-    "production planning",
-    "professional",
-    "professional demeanor",
-    "professional development",
-    "professional engineer license",
-    "professional ethics",
-    "professionalism",
-    "profit optimization",
-    "program design",
-    "program development",
-    "program evaluation",
-    "program management",
-    "programming",
-    "project",
-    "project coordination",
-    "project management",
-    "project management software",
-    "project planning",
-    "project scheduling",
-    "promotional materials",
-    "proofreading",
-    "proposal development",
-    "proposal writing",
-    "proposals",
-    "prospecting",
-    "prototyping",
-    "psychology",
-    "public programming",
-    "public relations",
-    "public speaking",
-    "publisher",
-    "punctual",
-    "punctuality",
-    "purchase orders",
-    "purchasing",
-    "python",
-    "quality",
-    "quality assurance",
-    "quality control",
-    "quality frameworks",
-    "quality improvement",
-    "quality KPIs monitoring",
-    "quality management",
-    "quality management certification",
-    "quality monitoring tools",
-    "quantitative analysis",
-    "quarkxpress",
-    "quick books",
-    "quick learner",
-    "quickbooks",
-    "quickbooks pro",
-    "quicken",
-    "r",
-    "radio",
-    "RAM",
-    "rapport building",
-    "reading",
-    "reading comprehension",
-    "real estate",
-    "receiving",
-    "recipe creation",
-    "recipe development",
-    "reconciliation",
-    "reconciliations",
-    "reconciling",
-    "record keeping",
-    "recording",
-    "recordkeeping",
-    "records management",
-    "recruiting",
-    "recruitment",
-    "regenerative agriculture",
-    "registered nurse license",
-    "regulatory compliance",
-    "relationship building",
-    "relationship management",
-    "relationship-building",
-    "reliability",
-    "reliable",
-    "remedy",
-    "renewable energy utilization",
-    "repair techniques",
-    "repairs",
-    "report writing",
-    "reporting",
-    "reporting software",
-    "requirements gathering",
-    "research",
-    "research skills",
-    "researching",
-    "resilience",
-    "resource allocation",
-    "resource management",
-    "resourceful",
-    "resourcefulness",
-    "respect",
-    "responsibility",
-    "responsible",
-    "restaurant management",
-    "results oriented",
-    "results-driven",
-    "results-oriented",
-    "retail",
-    "retail sales",
-    "retention",
-    "revenue growth",
-    "Revit",
-    "rfp",
-    "RISA",
-    "risk analysis",
-    "risk assessment",
-    "risk management",
-    "roi",
-    "ROI projections",
-    "root cause analysis",
-    "routers",
-    "rules of evidence",
-    "saas",
-    "SAFE",
-    "safety",
-    "safety awareness",
-    "safety compliance",
-    "safety management",
-    "safety management systems (SMS)",
-    "safety procedures",
-    "safety program implementation",
-    "safety regulations",
-    "safety risk assessment",
-    "safety training",
-    "sage",
-    "sales",
-    "sales cycle management",
-    "sales forecasting",
-    "sales management",
-    "sales methodologies",
-    "sales presentations",
-    "sales reports",
-    "sales strategies",
-    "sales strategy",
-    "sales tax",
-    "sales techniques",
-    "sales training",
-    "salesforce",
-    "salesforce.com",
-    "san",
-    "sanitation",
-    "sap",
-    "SAP2000",
-    "sarbanes-oxley",
-    "sas",
-    "scanners",
-    "scanning",
-    "schedule management",
-    "scheduling",
-    "schematics",
-    "scrum",
-    "sdlc",
-    "SEC reporting",
-    "security",
-    "self motivated",
-    "self-directed",
-    "self-discipline",
-    "self-motivated",
-    "self-motivation",
-    "self-starter",
-    "sem",
-    "seminars",
-    "SEO",
-    "server management",
-    "servers",
-    "service department operations",
-    "service equipment maintenance",
-    "service orientation",
-    "service pricing strategies",
-    "ServSafe Manager certification",
-    "sharepoint",
-    "shipping",
-    "shop drawings review",
-    "simulation",
-    "six sigma",
-    "Sketch",
-    "social listening",
-    "social media",
-    "social media advertising",
-    "social media advertising tools",
-    "social media algorithms",
-    "social media management",
-    "social media management tools",
-    "social media marketing",
-    "social media platforms",
-    "social media strategy",
-    "software",
-    "software development",
-    "software installation",
-    "soil management practices",
-    "soil science",
-    "soldering",
-    "solidworks",
-    "sop",
-    "sound judgment",
-    "SOX compliance",
-    "space planning",
-    "spanish",
-    "special needs education",
-    "special populations knowledge",
-    "sports performance training",
-    "spreadsheet",
-    "spreadsheets",
-    "spss",
-    "sql",
-    "sql server",
-    "staff development",
-    "staff management",
-    "staff supervision",
-    "staff training",
-    "staffing",
-    "stakeholder engagement",
-    "stakeholder interviews",
-    "stakeholder management",
-    "standards-aligned curriculum",
-    "state tax laws",
-    "statistical analysis",
-    "statistical process control",
-    "statistics",
-    "statutory reporting",
-    "storage and distribution",
-    "storytelling",
-    "strategic",
-    "strategic advising",
-    "strategic marketing",
-    "strategic mindset",
-    "strategic partnerships",
-    "strategic planning",
-    "strategic thinking",
-    "strategy",
-    "stress management",
-    "strong communication",
-    "strong interpersonal skills",
-    "strong organizational skills",
-    "strong verbal communication",
-    "strong work ethic",
-    "structural analysis",
-    "structural design",
-    "structural engineer license",
-    "structural engineering",
-    "student assessment",
-    "student engagement",
-    "subcontractor coordination",
-    "succession planning",
-    "supervising",
-    "supervising junior attorneys",
-    "supervision",
-    "supervisor",
-    "supervisory skills",
-    "supply chain",
-    "supply chain management",
-    "support",
-    "sustainable design",
-    "sustainable farming practices",
-    "suturing assistance",
-    "switches",
-    "system administration",
-    "systems integration",
-    "tableau",
-    "talent acquisition",
-    "taleo",
-    "tapscan",
-    "tax",
-    "tax accounting",
-    "tax advisory",
-    "tax audits",
-    "tax compliance",
-    "tax compliance calendar management",
-    "tax controversy resolution",
-    "tax documentation",
-    "tax planning",
-    "tax preparation",
-    "tax provision calculations",
-    "tax research",
-    "tax return preparation",
-    "tax returns",
-    "tax software",
-    "tcp/ip",
-    "teaching",
-    "team building",
-    "team collaboration",
-    "team coordination",
-    "team lead",
-    "team leadership",
-    "team management",
-    "team player",
-    "team-oriented",
-    "teamwork",
-    "technical assistance",
-    "technical certifications",
-    "technical diagnosis",
-    "technical documentation",
-    "technical guidance",
-    "technical knowledge translation",
-    "technical publications management",
-    "technical report writing",
-    "technical support",
-    "technical writing",
-    "technology",
-    "technology integration",
-    "telecom",
-    "telecommunication",
-    "telecommunications",
-    "telemarketing",
-    "telephone",
-    "territory management",
-    "test preparation",
-    "testing",
-    "time management",
-    "trade shows",
-    "training",
-    "training & development",
-    "training and development",
-    "training coordination",
-    "training development",
-    "training materials",
-    "training program development",
-    "training programs",
-    "training software platforms",
-    "transfer pricing",
-    "translation",
-    "transportation",
-    "trauma care",
-    "trauma nursing core course (TNCC)",
-    "trauma-informed teaching",
-    "travel arrangements",
-    "treasury",
-    "treasury management",
-    "trend analysis",
-    "trial advocacy",
-    "trial balance",
-    "trigonometry",
-    "troubleshoot",
-    "troubleshooting",
-    "troubleshooting techniques",
-    "trust",
-    "trust building",
-    "trustworthiness",
-    "trustworthy",
-    "tutoring",
-    "twitter",
-    "typing",
-    "typography",
-    "UI design",
-    "uncertain tax positions",
-    "underwriting",
-    "unix",
-    "usability testing",
-    "user research",
-    "user training",
-    "user-generated content strategies",
-    "UX design",
-    "validation",
-    "value engineering",
-    "variance analysis",
-    "vb.net",
-    "vba",
-    "vendor management",
-    "vendor relations",
-    "ventilators",
-    "verbal communication",
-    "veterinary care coordination",
-    "video",
-    "video editing",
-    "video production",
-    "videography",
-    "virtualization technologies",
-    "visio",
-    "vision",
-    "visual basic",
-    "visual design",
-    "visual merchandising",
-    "visual studio",
-    "vital signs",
-    "vmware",
-    "voip",
-    "vpn",
-    "wan",
-    "warranty administration",
-    "water conservation",
-    "WCAG",
-    "wealth management",
-    "web design",
-    "web development",
-    "website",
-    "website design",
-    "website management",
-    "welding",
-    "windows",
-    "windows 10",
-    "windows 2000",
-    "windows 7",
-    "windows 8",
-    "windows nt",
-    "windows server",
-    "windows vista",
-    "windows xp",
-    "wireframing",
-    "wiring",
-    "word",
-    "word processing",
-    "wordpress",
-    "work ethic",
-    "workflow",
-    "workflow management",
-    "workforce management platforms",
-    "works well under pressure",
-    "workshop facilitation",
-    "workshops",
-    "wound care",
-    "writing",
-    "written communication",
-    "xml",
-    "year-end",
-    "zoning regulations"
-  ]
+  "term_count": 124
 }
