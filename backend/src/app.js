@@ -1,3 +1,5 @@
+require('../config/loadEnv');
+
 const express = require('express');
 const cors = require('cors');
 const publicRoutes = require('./routes/publicRoutes');

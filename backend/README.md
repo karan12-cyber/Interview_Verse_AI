@@ -6,7 +6,9 @@ Express 5 and Mongoose API for public landing-page submissions and the authentic
 
 Requirements: Node.js 18 or later, npm, and a reachable MongoDB database.
 
-1. Copy `.env.example` to `.env` and set `MONGODB_URI` and `JWT_SECRET`.
+1. Copy `.env.example` to `.env` and set `MONGODB_URI`, `JWT_SECRET`, and `JWT_REFRESH_SECRET`.
+   Generate each secret with `node -p "require('node:crypto').randomBytes(48).toString('base64url')"`.
+   Use stable values for the lifetime of the deployment and keep them private.
 2. Install dependencies from the repository root:
 
 ```bash
@@ -29,6 +31,7 @@ The server defaults to port `5000`. Use `npm start --prefix backend` outside dev
 | `PORT` | Express listen port; defaults to `5000` |
 | `MONGODB_URI` | MongoDB connection string |
 | `JWT_SECRET` | The same signing secret used by the authentication service |
+| `JWT_REFRESH_SECRET` | Secret used to sign refresh tokens; keep stable across backend instances |
 | `CORS_ORIGIN` | Allowed frontend origin(s), comma separated |
 | `RESUME_ANALYZER_URL` | Private FastAPI base URL; defaults to `http://127.0.0.1:8000` |
 | `RESUME_ANALYZER_SERVICE_TOKEN` | Shared private service token; must match the Python service setting |
@@ -39,7 +42,9 @@ The server defaults to port `5000`. Use `npm start --prefix backend` outside dev
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret (optional) |
 | `VITE_API_URL` | Frontend API base URL, including `/api` |
 
-Do not commit `.env`. The example file contains placeholders only.
+Do not commit `.env`. The example file leaves secret values blank so you must generate deployment-specific values before startup.
+
+The backend loads `backend/.env` by an absolute path, regardless of the directory from which Node is started. For a hosted server, add both secrets to that host's environment settings and restart/redeploy the API; a local `.env` file is not included in GitHub. If `JWT_SECRET` is absent, authenticated routes intentionally return `503 AUTH_NOT_CONFIGURED` rather than accepting unsigned or default-secret tokens.
 
 ## Authentication contract
 

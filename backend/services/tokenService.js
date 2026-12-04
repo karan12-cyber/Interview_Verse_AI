@@ -111,6 +111,7 @@ function clearRefreshCookie(res) {
 
 module.exports = {
   REFRESH_COOKIE_NAME,
+  getJwtSecret,
   hashValue,
   generateAccessToken,
   generateRefreshToken,
