@@ -25,7 +25,7 @@ function Button({
 
   if (to) {
     return (
-      <Link to={to} className={classes} {...rest}>
+      <Link to={to} className={classes} onClick={onClick} {...rest}>
         {children}
       </Link>
     );
@@ -33,7 +33,7 @@ function Button({
 
   if (href) {
     return (
-      <a href={href} className={classes} {...rest}>
+      <a href={href} className={classes} onClick={onClick} {...rest}>
         {children}
       </a>
     );

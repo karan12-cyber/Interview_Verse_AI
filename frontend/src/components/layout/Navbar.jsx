@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import Button from '../common/Button';
@@ -14,6 +14,8 @@ const NAV_LINKS = [
 function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const mobileToggleRef = useRef(null);
+  const mobileMenuRef = useRef(null);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -23,10 +25,43 @@ function Navbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  /* Lock body scroll when mobile menu is open */
+  /* Lock body scroll and support Escape while the mobile menu is open. */
   useEffect(() => {
-    document.body.style.overflow = isMobileOpen ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    if (!isMobileOpen) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const getFocusableItems = () => Array.from(
+      mobileMenuRef.current?.querySelectorAll('a[href], button:not([disabled])') || []
+    );
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsMobileOpen(false);
+        mobileToggleRef.current?.focus();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusableItems = getFocusableItems();
+      const firstItem = focusableItems[0];
+      const lastItem = focusableItems[focusableItems.length - 1];
+      if (!firstItem || !lastItem) return;
+
+      if (event.shiftKey && document.activeElement === firstItem) {
+        event.preventDefault();
+        lastItem.focus();
+      } else if (!event.shiftKey && document.activeElement === lastItem) {
+        event.preventDefault();
+        firstItem.focus();
+      }
+    };
+
+    document.body.style.overflow = 'hidden';
+    getFocusableItems()[0]?.focus();
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isMobileOpen]);
 
   const closeMobile = () => setIsMobileOpen(false);
@@ -63,17 +98,19 @@ function Navbar() {
         <button
           type="button"
           className="navbar__toggle"
+          ref={mobileToggleRef}
           onClick={() => setIsMobileOpen(!isMobileOpen)}
           aria-label={isMobileOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={isMobileOpen}
+          aria-controls={isMobileOpen ? 'mobile-navigation' : undefined}
         >
-          {isMobileOpen ? <X size={24} /> : <Menu size={24} />}
+          {isMobileOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
         </button>
       </div>
 
       {/* Mobile Menu */}
       {isMobileOpen && (
-        <div className="navbar__mobile">
+        <div className="navbar__mobile" id="mobile-navigation" ref={mobileMenuRef}>
           <nav className="navbar__mobile-nav" aria-label="Mobile navigation">
             {NAV_LINKS.map((link) => (
               <a

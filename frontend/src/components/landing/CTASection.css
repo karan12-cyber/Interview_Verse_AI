@@ -11,6 +11,10 @@
   text-align: center;
 }
 
+.cta__reveal {
+  border-radius: var(--radius-xl);
+}
+
 .cta__content {
   position: relative;
   z-index: 1;

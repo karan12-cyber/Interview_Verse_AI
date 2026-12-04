@@ -1,5 +1,6 @@
 import { UserCheck, BrainCircuit, TrendingUp } from 'lucide-react';
 import SectionHeading from '../common/SectionHeading';
+import Reveal from './Reveal';
 import './HowItWorks.css';
 
 const STEPS = [
@@ -40,19 +41,20 @@ function HowItWorks() {
           {STEPS.map((step, index) => {
             const StepIcon = step.icon;
             return (
-              <div key={step.number} className="step">
-                {/* Connector line (between steps) */}
-                {index < STEPS.length - 1 && (
-                  <div className="step__connector" aria-hidden="true" />
-                )}
+              <Reveal key={step.number} className="step-reveal" delay={index * 80}>
+                <article className="step">
+                  {index < STEPS.length - 1 && (
+                    <div className="step__connector" aria-hidden="true" />
+                  )}
 
-                <div className="step__number">{step.number}</div>
-                <div className="step__icon">
-                  <StepIcon size={28} />
-                </div>
-                <h3 className="step__title">{step.title}</h3>
-                <p className="step__description">{step.description}</p>
-              </div>
+                  <div className="step__number">{step.number}</div>
+                  <div className="step__icon">
+                    <StepIcon size={26} aria-hidden="true" />
+                  </div>
+                  <h3 className="step__title">{step.title}</h3>
+                  <p className="step__description">{step.description}</p>
+                </article>
+              </Reveal>
             );
           })}
         </div>

@@ -5,15 +5,31 @@
 .how-it-works__steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-8);
+  gap: var(--space-5);
   position: relative;
+}
+
+.step-reveal {
+  height: 100%;
 }
 
 /* Each step */
 .step {
+  height: 100%;
   text-align: center;
   position: relative;
-  padding: var(--space-6);
+  padding: var(--space-6) var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  transition: border-color 240ms ease, background-color 240ms ease, transform 240ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-border);
+    background: #fff;
+  }
 }
 
 .step__connector {
@@ -22,6 +38,8 @@
 
 /* Step number */
 .step__number {
+  position: relative;
+  z-index: 1;
   font-size: var(--text-xs);
   font-weight: var(--font-bold);
   color: var(--color-accent);
@@ -31,6 +49,8 @@
 
 /* Icon */
 .step__icon {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -43,6 +63,8 @@
 }
 
 .step__title {
+  position: relative;
+  z-index: 1;
   font-size: var(--text-xl);
   font-weight: var(--font-semibold);
   color: var(--color-primary);
@@ -50,6 +72,8 @@
 }
 
 .step__description {
+  position: relative;
+  z-index: 1;
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
   line-height: var(--leading-relaxed);
@@ -62,17 +86,13 @@
   .step__connector {
     display: block;
     position: absolute;
-    top: calc(var(--space-6) + 12px + 32px); /* align with icon center */
-    left: calc(50% + 48px);
-    width: calc(100% - 48px);
-    height: 2px;
-    background: repeating-linear-gradient(
-      90deg,
-      var(--color-border) 0,
-      var(--color-border) 6px,
-      transparent 6px,
-      transparent 12px
-    );
+    z-index: 0;
+    top: 91px;
+    left: calc(50% + 44px);
+    width: calc(100% - 65px);
+    height: 1px;
+    background: linear-gradient(90deg, #bfd0e4, #e2e8f0);
+    pointer-events: none;
   }
 }
 

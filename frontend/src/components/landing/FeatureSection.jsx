@@ -10,6 +10,7 @@ import {
   Star,
 } from 'lucide-react';
 import SectionHeading from '../common/SectionHeading';
+import Reveal from './Reveal';
 import './FeatureSection.css';
 
 const FEATURES = [
@@ -65,30 +66,33 @@ function FeatureSection() {
         />
 
         <div className="features__grid">
-          {FEATURES.map((feature) => {
+          {FEATURES.map((feature, index) => {
             const FeatureIcon = feature.icon;
             return (
-              <div
+              <Reveal
                 key={feature.id}
-                className={`feature-card feature-card--${feature.accent}`}
+                className="feature-card-reveal"
+                delay={index * 70}
               >
-                <div className={`feature-card__icon feature-card__icon--${feature.accent}`}>
-                  <FeatureIcon size={24} />
-                </div>
-                <h3 className="feature-card__title">{feature.title}</h3>
-                <p className="feature-card__desc">{feature.description}</p>
-                <div className="feature-card__highlights">
-                  {feature.highlights.map((h) => {
-                    const HIcon = h.icon;
-                    return (
-                      <div key={h.text} className="feature-card__highlight">
-                        <HIcon size={15} className="feature-card__highlight-icon" />
-                        <span>{h.text}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                <article className={`feature-card feature-card--${feature.accent}`}>
+                  <div className={`feature-card__icon feature-card__icon--${feature.accent}`}>
+                    <FeatureIcon size={24} aria-hidden="true" />
+                  </div>
+                  <h3 className="feature-card__title">{feature.title}</h3>
+                  <p className="feature-card__desc">{feature.description}</p>
+                  <div className="feature-card__highlights">
+                    {feature.highlights.map((h) => {
+                      const HIcon = h.icon;
+                      return (
+                        <div key={h.text} className="feature-card__highlight">
+                          <HIcon size={15} className="feature-card__highlight-icon" aria-hidden="true" />
+                          <span>{h.text}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </article>
+              </Reveal>
             );
           })}
         </div>

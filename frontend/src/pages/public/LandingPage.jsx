@@ -6,6 +6,7 @@ import HowItWorks from '../../components/landing/HowItWorks';
 import WhyChooseUs from '../../components/landing/WhyChooseUs';
 import CTASection from '../../components/landing/CTASection';
 import Footer from '../../components/layout/Footer';
+import '../../components/landing/landing-motion.css';
 
 function LandingPage() {
   return (

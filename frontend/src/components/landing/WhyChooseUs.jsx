@@ -7,6 +7,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import SectionHeading from '../common/SectionHeading';
+import Reveal from './Reveal';
 import './WhyChooseUs.css';
 
 const REASONS = [
@@ -59,16 +60,18 @@ function WhyChooseUs() {
         />
 
         <div className="why-choose__grid">
-          {REASONS.map((reason) => {
+          {REASONS.map((reason, index) => {
             const ReasonIcon = reason.icon;
             return (
-              <div key={reason.title} className="reason-card">
-                <div className="reason-card__icon">
-                  <ReasonIcon size={22} />
-                </div>
-                <h3 className="reason-card__title">{reason.title}</h3>
-                <p className="reason-card__desc">{reason.description}</p>
-              </div>
+              <Reveal key={reason.title} className="reason-card-reveal" delay={(index % 3) * 60}>
+                <article className="reason-card">
+                  <div className="reason-card__icon">
+                    <ReasonIcon size={22} aria-hidden="true" />
+                  </div>
+                  <h3 className="reason-card__title">{reason.title}</h3>
+                  <p className="reason-card__desc">{reason.description}</p>
+                </article>
+              </Reveal>
             );
           })}
         </div>

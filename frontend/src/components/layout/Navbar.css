@@ -9,11 +9,12 @@
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid transparent;
-  transition: all var(--transition-base);
+  transition: background-color 250ms ease, border-color 250ms ease, box-shadow 250ms ease;
 }
 
 .navbar--scrolled {
   border-bottom-color: var(--color-border);
+  background-color: rgba(255, 255, 255, .94);
   box-shadow: var(--shadow-sm);
 }
 
@@ -61,6 +62,7 @@
 }
 
 .navbar__link {
+  position: relative;
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
   color: var(--color-text-secondary);
@@ -72,6 +74,13 @@
 .navbar__link:hover {
   color: var(--color-text);
   background-color: var(--color-border-light);
+}
+
+.navbar__link:focus-visible,
+.navbar__mobile-link:focus-visible,
+.navbar__toggle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
 }
 
 /* Desktop Actions */
@@ -114,6 +123,8 @@
   gap: var(--space-8);
   animation: mobileSlideIn 200ms ease-out;
   z-index: 999;
+  overflow-y: auto;
+  box-shadow: 0 18px 30px -26px rgba(15, 23, 42, .32);
 }
 
 @keyframes mobileSlideIn {
