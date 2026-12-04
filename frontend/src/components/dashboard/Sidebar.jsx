@@ -27,7 +27,7 @@ const ACCOUNT_LINKS = [
   { label: 'Settings', to: '/dashboard/settings', icon: Settings },
 ];
 
-function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
+function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse, onLogout, isLoggingOut }) {
   const renderLinks = (items) => items.map(({ label, to, icon: Icon, end }) => (
     <NavLink
       key={to}
@@ -81,11 +81,12 @@ function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
           <button
             type="button"
             className="dashboard-sidebar__logout"
-            disabled
-            title="Sign-in integration is not connected yet"
+            onClick={onLogout}
+            disabled={isLoggingOut}
+            aria-busy={isLoggingOut}
           >
             <LogOut size={18} aria-hidden="true" />
-            <span>Log out</span>
+            <span>{isLoggingOut ? 'Logging out…' : 'Log out'}</span>
           </button>
         </div>
 

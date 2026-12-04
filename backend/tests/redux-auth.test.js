@@ -111,7 +111,21 @@ test('TEST 15 & Redux Flow: authService + Redux store handle register, verifyOtp
   state = store.getState().auth;
   assert.equal(state.isAuthenticated, false);
   assert.equal(state.user, null);
+  assert.equal(state.token, null);
   assert.equal(globalThis.localStorage.getItem('iv_auth_token'), null);
+  assert.equal(globalThis.localStorage.getItem('iv_auth_user'), null);
+  assert.equal(globalThis.localStorage.getItem('iv_remember_me'), null);
+  assert.equal(globalThis.sessionStorage.getItem('iv_auth_token'), null);
+  assert.equal(globalThis.sessionStorage.getItem('iv_auth_user'), null);
+  assert.equal(globalThis.sessionStorage.getItem('iv_remember_me'), null);
+
+  // Simulate a browser reload after logout; the saved refresh session must not restore auth.
+  await store.dispatch(initializeAuth()).unwrap();
+  state = store.getState().auth;
+  assert.equal(state.isInitialized, true);
+  assert.equal(state.isAuthenticated, false);
+  assert.equal(state.token, null);
+  assert.equal(state.user, null);
 
   // Login via Redux thunk with rememberMe=true
   await store

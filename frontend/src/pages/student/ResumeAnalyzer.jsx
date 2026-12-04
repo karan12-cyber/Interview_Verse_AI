@@ -5,6 +5,8 @@ import JobDescriptionForm from '../../components/resume/JobDescriptionForm';
 import ResumeResults from '../../components/resume/ResumeResults';
 import ResumeUpload from '../../components/resume/ResumeUpload';
 import { authService } from '../../services/authService';
+import { useDispatch } from 'react-redux';
+import { logoutUser } from '../../store/authSlice';
 import {
   analyzeResume,
   deleteResumeAnalysis,
@@ -36,6 +38,7 @@ function formatDate(value) {
 function ResumeAnalyzer() {
   const navigate = useNavigate();
   const location = useLocation();
+  const dispatch = useDispatch();
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState('');
   const [jobDescription, setJobDescription] = useState('');
@@ -55,14 +58,19 @@ function ResumeAnalyzer() {
   const jobDescriptionRef = useRef(null);
   const jobDescriptionSectionRef = useRef(null);
 
-  const redirectForAuthentication = useCallback(() => {
+  const redirectForAuthentication = useCallback(async () => {
     const hadToken = Boolean(authService.getToken());
-    authService.logout();
-    navigate('/login', {
-      replace: true,
-      state: hadToken ? { sessionExpired: true, from: location.pathname } : { signInRequired: true, from: location.pathname },
-    });
-  }, [location.pathname, navigate]);
+    try {
+      await dispatch(logoutUser()).unwrap();
+    } catch {
+      // The local session is cleared even if the server cannot revoke its refresh cookie.
+    } finally {
+      navigate('/login', {
+        replace: true,
+        state: hadToken ? { sessionExpired: true, from: location.pathname } : { signInRequired: true, from: location.pathname },
+      });
+    }
+  }, [dispatch, location.pathname, navigate]);
 
   const handleUnauthorized = useCallback((error) => {
     if (error?.status !== 401) return false;

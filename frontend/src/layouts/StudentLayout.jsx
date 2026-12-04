@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/dashboard/Sidebar';
 import Topbar from '../components/dashboard/Topbar';
 import { dashboardService } from '../services/dashboardService';
+import { logoutUser } from '../store/authSlice';
 import '../styles/dashboard.css';
 
 const PAGE_TITLES = {
@@ -18,10 +20,23 @@ const PAGE_TITLES = {
 
 function StudentLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [student, setStudent] = useState(null);
   const pageTitle = PAGE_TITLES[location.pathname] || 'Overview';
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      await dispatch(logoutUser());
+    } finally {
+      navigate('/login', { replace: true });
+    }
+  };
 
   useEffect(() => {
     if (!isSidebarOpen) return undefined;
@@ -47,6 +62,8 @@ function StudentLayout() {
         onClose={() => setIsSidebarOpen(false)}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
+        onLogout={handleLogout}
+        isLoggingOut={isLoggingOut}
       />
       <div className="dashboard-main">
         <Topbar title={pageTitle} onMenuClick={() => setIsSidebarOpen(true)} student={student} />

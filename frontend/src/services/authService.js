@@ -4,7 +4,7 @@
  */
 
 
-import { API_BASE_URL } from './apiConfig';
+import { API_BASE_URL } from './apiConfig.js';
 
 const TOKEN_KEY = 'iv_auth_token';
 const USER_KEY = 'iv_auth_user';
