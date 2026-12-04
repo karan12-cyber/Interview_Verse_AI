@@ -3,6 +3,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
+const mongoose = require('mongoose');
 const { connectDB } = require('./config/db');
 const { passport, configurePassport, isGoogleOAuthConfigured } = require('./config/passport');
 const authRoutes = require('./routes/authRoutes');
@@ -38,10 +39,20 @@ app.get('/', (_req, res) => {
   res.redirect(allowedOrigins[0] || 'http://localhost:5173');
 });
 
-app.get('/api/health', (_req, res) => {
-  res.status(200).json({
-    success: true,
+app.get('/api/health', async (_req, res) => {
+  let database = 'disconnected';
+  if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
+    try {
+      await mongoose.connection.db.admin().ping({ timeoutMS: 3000 });
+      database = 'connected';
+    } catch {
+      // Report an unavailable dependency without exposing connection details.
+    }
+  }
+  res.status(database === 'connected' ? 200 : 503).json({
+    success: database === 'connected',
     service: 'interviewverse-backend',
+    database,
     googleOAuthConfigured: isGoogleOAuthConfigured(),
   });
 });

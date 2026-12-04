@@ -112,7 +112,7 @@ It prints structured JSON and writes `reports/sample_prediction_test_example.jso
 python -m src.predict --resume-file path\to\resume.txt --job-description-file path\to\job.txt
 ```
 
-The CLI retains its dataset-model diagnostics for research; they are not used as a job suitability score. The student-facing Node API returns the evidence-based `career_guidance` result and does not expose ATS proxy or semantic cosine metrics. The categorized skill dictionary in `src/skills_dictionary.json` is curated with explicit aliases. Phrase detection shows text evidence only and does not verify skill proficiency.
+The CLI retains its dataset-model diagnostics for research; they are not used as a job suitability score. The student-facing report displays Resume Quality, Job Match, and Skill Readiness as three independent evidence scores, plus a separately labelled ATS score proxy. The ATS proxy uses resume text only, has substantial validation error, and is not a job-match or hiring-probability score. The broader `career_guidance.job_suitability` result is also kept separate. The categorized skill dictionary in `src/skills_dictionary.json` is curated with explicit aliases. Phrase detection shows text evidence only and does not verify skill proficiency.
 
 ## Job-specific student report
 

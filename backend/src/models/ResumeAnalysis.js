@@ -122,6 +122,7 @@ const resumeAnalysisSchema = new mongoose.Schema({
     found: { type: Boolean, default: false },
     weight: { type: Number, min: 0, max: 100, default: 0 },
   }],
+  jobMatchMatchedSkillCount: { type: Number, min: 0, default: 0 },
   targetSkillCount: { type: Number, min: 0, default: 0 },
   practicalEvidenceSkillCount: { type: Number, min: 0, default: 0 },
   atsScoreProxy: { type: Number, default: null },

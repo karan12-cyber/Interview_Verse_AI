@@ -809,6 +809,73 @@
   margin-bottom: 0;
 }
 
+.resume-score-summary__card {
+  min-width: 0;
+  border: 1px solid #e6ebf2;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.resume-score-summary__checks {
+  margin-top: 9px;
+  color: #52637a;
+  font-size: 9px;
+}
+
+.resume-score-summary__checks summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.resume-score-summary__legacy-note {
+  margin: 10px 0 0;
+  color: #8a661f;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.resume-ats-proxy {
+  padding: 15px 18px;
+  border: 1px solid #dbe5f2;
+  border-left: 3px solid #7893b8;
+  border-radius: 10px;
+  background: #f7f9fc;
+}
+
+.resume-ats-proxy__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.resume-ats-proxy__heading h3 {
+  margin: 0;
+  color: #30435f;
+  font-size: 13px;
+}
+
+.resume-ats-proxy__heading > strong {
+  color: #30435f;
+  font-size: 18px;
+  font-weight: 720;
+  text-align: right;
+}
+
+.resume-ats-proxy > p {
+  margin: 8px 0 4px;
+  color: #5f7087;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.resume-ats-proxy > small {
+  display: block;
+  color: #78869a;
+  font-size: 9px;
+  line-height: 1.45;
+}
+
 .resume-model-card > .resume-evidence-note {
   margin: 10px 0 0;
 }
@@ -1749,6 +1816,8 @@
 .resume-history__suitability { display: grid; min-width: 145px; gap: 3px; }
 .resume-history__suitability small { color: #748197; font-size: 9px; }
 .resume-history__suitability strong { color: #1d4ed8; font-size: 11px; font-weight: 700; }
+.resume-history__score-set { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 5px 12px; color: #68788d; font-size: 9px; }
+.resume-history__score-set span { white-space: nowrap; }
 
 @media (max-width: 760px) {
   .resume-guidance-columns { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -1764,4 +1833,5 @@
   .resume-report-download { justify-content: stretch; padding: 13px 14px; }
   .resume-report-download .resume-button { width: 100%; }
   .resume-history__suitability { width: 100%; }
+  .resume-history__score-set { width: 100%; }
 }

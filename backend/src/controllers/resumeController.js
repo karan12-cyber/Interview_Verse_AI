@@ -6,6 +6,9 @@ const { analyzeResumeUpload, validateJobDescription, generateResumeReportPdf } =
 
 const DETAIL_PROJECTION = [
   'fileName', 'status', 'jobSuitabilityScore', 'jobSuitabilityStatus', 'careerGuidance',
+  'resumeQualityScore', 'resumeQualityChecks', 'jobMatchScore', 'jobMatchMatchedSkillCount',
+  'skillReadinessScore', 'targetSkillCount', 'practicalEvidenceSkillCount', 'atsScoreProxy',
+  'semanticSimilarity', 'resumeCategory', 'modelAvailability',
   'matchedSkills', 'missingSkills', 'analyzedAt', 'createdAt', 'updatedAt',
 ].join(' ');
 
@@ -145,6 +148,26 @@ function serializeRecord(record, { includeDetails = false } = {}) {
     status: record.status,
     jobSuitabilityScore: typeof record.jobSuitabilityScore === 'number' ? record.jobSuitabilityScore : null,
     jobSuitabilityStatus: record.jobSuitabilityStatus || null,
+    resumeQualityScore: finiteNumber(record.resumeQualityScore, 0, 100),
+    resumeQualityChecks: Array.isArray(record.resumeQualityChecks)
+      ? record.resumeQualityChecks.map((item) => ({
+        key: cleanString(item.key, 40),
+        label: cleanString(item.label, 100),
+        found: item.found === true,
+        weight: finiteNumber(item.weight, 0, 100) ?? 0,
+      }))
+      : [],
+    jobMatchScore: finiteNumber(record.jobMatchScore, 0, 100),
+    jobMatchMatchedSkillCount: finiteNumber(record.jobMatchMatchedSkillCount, 0, 1000) ?? 0,
+    targetSkillCount: finiteNumber(record.targetSkillCount, 0, 1000) ?? 0,
+    skillReadinessScore: finiteNumber(record.skillReadinessScore, 0, 100),
+    practicalEvidenceSkillCount: finiteNumber(record.practicalEvidenceSkillCount, 0, 1000) ?? 0,
+    atsScoreProxy: finiteNumber(record.atsScoreProxy),
+    semanticSimilarity: finiteNumber(record.semanticSimilarity, -1, 1),
+    resumeCategory: cleanString(record.resumeCategory, 160) || null,
+    modelAvailability: record.modelAvailability
+      ? plain(record.modelAvailability)
+      : { atsScoreProxy: false, semanticSimilarity: false, resumeCategory: false, skillDictionary: false },
     matchedSkills: record.matchedSkills || [],
     missingSkills: record.missingSkills || [],
     uploadedAt: record.createdAt,
@@ -164,6 +187,21 @@ async function analyze(req, res) {
   const jobDescription = validateJobDescription(req.body?.jobDescription);
   const { fileName, result } = await analyzeResumeUpload(req.file, jobDescription);
   const guidance = normalizeCareerGuidance(result.career_guidance);
+  const scores = result.scores || {};
+  const resumeQuality = scores.resume_quality || {};
+  const jobMatch = scores.job_match || {};
+  const skillReadiness = scores.skill_readiness || {};
+  const atsScoreProxy = scores.ats_score_proxy || {};
+  const semanticSimilarity = scores.semantic_similarity || {};
+  const detectedSkillCount = finiteNumber(jobMatch.required_skill_count, 0, 1000) ?? 0;
+  const modelAvailability = result.model_availability || {};
+  const resumeQualityChecks = cleanList(resumeQuality.checks, (item) => {
+    if (!item || typeof item !== 'object' || typeof item.found !== 'boolean') return null;
+    const key = cleanString(item.key, 40);
+    const label = cleanString(item.label, 100);
+    if (!key || !label) return null;
+    return { key, label, found: item.found, weight: finiteNumber(item.weight, 0, 100) ?? 0 };
+  }, 12);
   if (!guidance.jobSuitability.explanation && !guidance.jobSuitability.assessableRequirementCount) {
     throw new AppError(502, 'Resume Analyzer returned incomplete job guidance.', 'INVALID_ANALYZER_RESPONSE');
   }
@@ -173,12 +211,19 @@ async function analyze(req, res) {
     status: 'completed',
     score: null,
     scoreSource: 'none',
-    resumeQualityScore: null,
-    jobMatchScore: null,
-    skillReadinessScore: null,
-    atsScoreProxy: null,
-    semanticSimilarity: null,
-    resumeCategory: null,
+    resumeQualityScore: finiteNumber(resumeQuality.value, 0, 100),
+    resumeQualityChecks,
+    jobMatchScore: detectedSkillCount > 0 ? finiteNumber(jobMatch.value, 0, 100) : null,
+    jobMatchMatchedSkillCount: finiteNumber(jobMatch.matched_skill_count, 0, 1000) ?? 0,
+    targetSkillCount: detectedSkillCount,
+    skillReadinessScore: detectedSkillCount > 0 ? finiteNumber(skillReadiness.value, 0, 100) : null,
+    practicalEvidenceSkillCount: Math.min(
+      detectedSkillCount,
+      finiteNumber(skillReadiness.practical_evidence_count, 0, 1000) ?? 0,
+    ),
+    atsScoreProxy: finiteNumber(atsScoreProxy.value),
+    semanticSimilarity: finiteNumber(semanticSimilarity.value, -1, 1),
+    resumeCategory: cleanString(result.resume_category?.value, 160) || null,
     jobSuitabilityScore: guidance.jobSuitability.score,
     jobSuitabilityStatus: guidance.jobSuitability.status,
     careerGuidance: guidance,
@@ -187,7 +232,12 @@ async function analyze(req, res) {
     strengths: [],
     improvementSuggestions: [],
     analysisWarnings: [],
-    modelAvailability: { atsScoreProxy: false, semanticSimilarity: false, resumeCategory: false, skillDictionary: true },
+    modelAvailability: {
+      atsScoreProxy: modelAvailability.ats_score_proxy === true,
+      semanticSimilarity: modelAvailability.semantic_similarity === true,
+      resumeCategory: modelAvailability.resume_category === true,
+      skillDictionary: modelAvailability.skill_dictionary === true,
+    },
     resumeCharacters: finiteNumber(result.input_summary?.resume_characters, 0, 100_000),
     jobDescriptionCharacters: finiteNumber(result.input_summary?.job_description_characters, 0, 100_000),
     analyzedAt: new Date(),
@@ -238,7 +288,11 @@ function reportFilename(fileName) {
 async function downloadReport(req, res) {
   validateId(req.params.id);
   const record = await ResumeAnalysis.findOne({ _id: req.params.id, userId: req.user._id })
-    .select('fileName careerGuidance analyzedAt').lean();
+    .select([
+      'fileName', 'careerGuidance', 'analyzedAt', 'resumeQualityScore', 'resumeQualityChecks',
+      'jobMatchScore', 'jobMatchMatchedSkillCount', 'targetSkillCount', 'skillReadinessScore',
+      'practicalEvidenceSkillCount', 'atsScoreProxy', 'modelAvailability',
+    ].join(' ')).lean();
   if (!record) throw new AppError(404, 'Resume analysis was not found.', 'RESUME_ANALYSIS_NOT_FOUND');
   if (!record.careerGuidance) {
     throw new AppError(409, 'This saved analysis predates detailed career guidance. Upload the resume again to create a new report.', 'LEGACY_REPORT_UNAVAILABLE');
@@ -247,6 +301,17 @@ async function downloadReport(req, res) {
     fileName: record.fileName,
     careerGuidance: record.careerGuidance,
     analyzedAt: record.analyzedAt || record.createdAt,
+    scores: {
+      resumeQualityScore: record.resumeQualityScore,
+      resumeQualityChecks: record.resumeQualityChecks || [],
+      jobMatchScore: record.jobMatchScore,
+      jobMatchMatchedSkillCount: record.jobMatchMatchedSkillCount,
+      targetSkillCount: record.targetSkillCount,
+      skillReadinessScore: record.skillReadinessScore,
+      practicalEvidenceSkillCount: record.practicalEvidenceSkillCount,
+      atsScoreProxy: record.atsScoreProxy,
+      modelAvailability: record.modelAvailability,
+    },
   });
   res.set({
     'Content-Type': 'application/pdf',

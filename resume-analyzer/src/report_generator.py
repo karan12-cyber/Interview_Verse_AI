@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import math
 import os
 import re
 import unicodedata
@@ -62,7 +63,75 @@ def _list_items(items: Any, style: ParagraphStyle, empty: str = "No evidence was
     return [_paragraph("- " + str(item), style) for item in items]
 
 
-def build_resume_report_pdf(file_name: str, career_guidance: dict[str, Any], analyzed_at: str | None = None) -> bytes:
+def _score_number(scores: dict[str, Any], key: str, minimum: float, maximum: float) -> float | None:
+    value = scores.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    if value < minimum or value > maximum:
+        return None
+    return float(value)
+
+
+def _score_count(scores: dict[str, Any], key: str) -> int:
+    value = _score_number(scores, key, 0, 1000)
+    return int(value) if value is not None else 0
+
+
+def _add_score_summary(story: list[Any], scores: dict[str, Any], section_style, subheading_style, body_style, small_style) -> None:
+    quality = _score_number(scores, "resumeQualityScore", 0, 100)
+    job_match = _score_number(scores, "jobMatchScore", 0, 100)
+    readiness = _score_number(scores, "skillReadinessScore", 0, 100)
+    ats_proxy = _score_number(scores, "atsScoreProxy", -math.inf, math.inf)
+    checks = scores.get("resumeQualityChecks") if isinstance(scores.get("resumeQualityChecks"), list) else []
+    checks = [item for item in checks[:12] if isinstance(item, dict)]
+    if all(value is None for value in (quality, job_match, readiness, ats_proxy)) and not checks:
+        return
+
+    story.append(_paragraph("Separate Student Scores", section_style))
+    story.append(_paragraph(
+        "These measures are reported separately. Resume Quality, Job Match, and Skill Readiness are not combined with the ATS proxy.",
+        small_style,
+    ))
+    story.append(_paragraph(
+        f"Resume Quality: {quality:.0f}%" if quality is not None else "Resume Quality: Not available in this saved analysis",
+        body_style,
+    ))
+    story.append(_paragraph(
+        f"Job Match: {job_match:.0f}% ({_score_count(scores, 'jobMatchMatchedSkillCount')} of {_score_count(scores, 'targetSkillCount')} detected job skills)"
+        if job_match is not None else "Job Match: Not enough job-description skills were detected to calculate a percentage",
+        body_style,
+    ))
+    story.append(_paragraph(
+        f"Skill Readiness: {readiness:.0f}% ({_score_count(scores, 'practicalEvidenceSkillCount')} of {_score_count(scores, 'targetSkillCount')} detected job skills have Projects / Experience evidence)"
+        if readiness is not None else "Skill Readiness: Not enough job-description skills were detected to calculate a percentage",
+        body_style,
+    ))
+    story.append(_paragraph(
+        f"ATS score proxy: {ats_proxy:.1f} source-scale points. Estimated from resume text alone; it is not a job-fit score or hiring probability."
+        if ats_proxy is not None else "ATS score proxy: Not available for this analysis.",
+        body_style,
+    ))
+    if checks:
+        story.append(_paragraph("Resume Quality section checks", subheading_style))
+        for item in checks:
+            label = _display(item.get("label", "Resume section"))
+            state = "Present" if item.get("found") is True else "Not detected"
+            weight = _score_number(item, "weight", 0, 100)
+            points = f" ({weight:.0f} points)" if weight is not None and item.get("found") is True else ""
+            story.append(_paragraph(f"- {label}: {state}{points}", body_style))
+    if ats_proxy is not None:
+        story.append(_paragraph(
+            "The ATS proxy is a rough research estimate. Its saved validation MAE is about 19.6 points; review the resume and job-specific evidence separately.",
+            small_style,
+        ))
+
+
+def build_resume_report_pdf(
+    file_name: str,
+    career_guidance: dict[str, Any],
+    analyzed_at: str | None = None,
+    scores: dict[str, Any] | None = None,
+) -> bytes:
     """Return a valid PDF containing the report sections displayed to students."""
     if not isinstance(career_guidance, dict):
         raise ValueError("Career guidance must be an object.")
@@ -94,6 +163,9 @@ def build_resume_report_pdf(file_name: str, career_guidance: dict[str, Any], ana
     if analyzed_at:
         story.append(_paragraph(f"Analyzed: {_display(analyzed_at)}", small_style))
     story.append(Spacer(1, 8))
+
+    if isinstance(scores, dict):
+        _add_score_summary(story, scores, section_style, subheading_style, body_style, small_style)
 
     suitability = career_guidance.get("jobSuitability") or {}
     story.append(_paragraph("1. Job Suitability", section_style))

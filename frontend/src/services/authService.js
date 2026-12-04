@@ -4,19 +4,19 @@
  */
 
 
+import { API_BASE_URL } from './apiConfig';
+
 const TOKEN_KEY = 'iv_auth_token';
 const USER_KEY = 'iv_auth_user';
 const REMEMBER_KEY = 'iv_remember_me';
 const PENDING_EMAIL_KEY = 'pending_reg_email';
 
-const API_URL = (
-  (import.meta.env && import.meta.env.VITE_API_URL) ||
-  globalThis.__TEST_API_URL__ ||
-  'http://localhost:5000/api'
-).replace(/\/+$/, '');
+const API_URL = API_BASE_URL;
+const DEFAULT_TIMEOUT_MS = 15000;
+const EMAIL_ACTION_TIMEOUT_MS = 45000;
 
 async function request(path, options = {}) {
-  const { headers = {}, timeoutMs = 10000, ...rest } = options;
+  const { headers = {}, timeoutMs = DEFAULT_TIMEOUT_MS, ...rest } = options;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -43,7 +43,7 @@ async function request(path, options = {}) {
     return data;
   } catch (err) {
     if (err.name === 'AbortError') {
-      throw new Error('Request timed out. Please ensure the backend server is running.');
+      throw new Error('The authentication request timed out. Check the Node API and its MongoDB or email connection, then retry.');
     }
     if (err.status !== undefined) {
       throw err;
@@ -75,6 +75,7 @@ export const authService = {
   async register(name, email, targetRole, password, confirmPassword, agreeTerms = true) {
     const data = await request('/auth/register', {
       method: 'POST',
+      timeoutMs: EMAIL_ACTION_TIMEOUT_MS,
       body: JSON.stringify({
         name,
         email,
@@ -116,6 +117,7 @@ export const authService = {
   async resendOtp(email) {
     const data = await request('/auth/resend-otp', {
       method: 'POST',
+      timeoutMs: EMAIL_ACTION_TIMEOUT_MS,
       body: JSON.stringify({ email }),
     });
     return {
@@ -128,6 +130,7 @@ export const authService = {
   async forgotPassword(email) {
     const data = await request('/auth/forgot-password', {
       method: 'POST',
+      timeoutMs: EMAIL_ACTION_TIMEOUT_MS,
       body: JSON.stringify({ email }),
     });
     return {

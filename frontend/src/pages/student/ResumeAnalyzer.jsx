@@ -291,6 +291,14 @@ function ResumeAnalyzer() {
                     <small>Job suitability</small>
                     <strong>{typeof item.jobSuitabilityScore === 'number' ? `${item.jobSuitabilityScore}% · ${item.jobSuitabilityStatus || 'Match'}` : 'Older report'}</strong>
                   </span>
+                  {[item.resumeQualityScore, item.jobMatchScore, item.skillReadinessScore, item.atsScoreProxy].some((value) => typeof value === 'number') && (
+                    <span className="resume-history__score-set" aria-label="Saved independent scores and ATS estimate">
+                      <span>Quality: {typeof item.resumeQualityScore === 'number' ? `${Math.round(item.resumeQualityScore)}%` : 'N/A'}</span>
+                      <span>Job match: {typeof item.jobMatchScore === 'number' ? `${Math.round(item.jobMatchScore)}%` : 'N/A'}</span>
+                      <span>Readiness: {typeof item.skillReadinessScore === 'number' ? `${Math.round(item.skillReadinessScore)}%` : 'N/A'}</span>
+                      <span>ATS proxy: {typeof item.atsScoreProxy === 'number' ? `${item.atsScoreProxy.toFixed(1)} pts` : 'N/A'}</span>
+                    </span>
+                  )}
                   <div className="resume-history__actions">
                     <button
                       type="button"

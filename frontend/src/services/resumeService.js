@@ -111,6 +111,7 @@ function normalizeGuidance(guidance = {}) {
 
 export function normalizeResumeAnalysis(record = {}) {
   const rawGuidance = record.careerGuidance || record.career_guidance;
+  const modelAvailability = record.modelAvailability || record.model_availability || {};
   return {
     id: text(record.id),
     fileName: text(record.fileName) || 'Resume',
@@ -119,6 +120,27 @@ export function normalizeResumeAnalysis(record = {}) {
     analyzedAt: record.analyzedAt || null,
     jobSuitabilityScore: finiteNumber(record.jobSuitabilityScore, 0, 100),
     jobSuitabilityStatus: text(record.jobSuitabilityStatus),
+    resumeQualityScore: finiteNumber(record.resumeQualityScore, 0, 100),
+    resumeQualityChecks: list(record.resumeQualityChecks, (item) => item && ({
+      key: text(item.key),
+      label: text(item.label),
+      found: item.found === true,
+      weight: finiteNumber(item.weight, 0, 100) ?? 0,
+    }), 12),
+    jobMatchScore: finiteNumber(record.jobMatchScore, 0, 100),
+    jobMatchMatchedSkillCount: finiteNumber(record.jobMatchMatchedSkillCount, 0, 1000) ?? 0,
+    targetSkillCount: finiteNumber(record.targetSkillCount, 0, 1000) ?? 0,
+    skillReadinessScore: finiteNumber(record.skillReadinessScore, 0, 100),
+    practicalEvidenceSkillCount: finiteNumber(record.practicalEvidenceSkillCount, 0, 1000) ?? 0,
+    atsScoreProxy: finiteNumber(record.atsScoreProxy),
+    semanticSimilarity: finiteNumber(record.semanticSimilarity, -1, 1),
+    resumeCategory: text(record.resumeCategory),
+    modelAvailability: {
+      atsScoreProxy: modelAvailability.atsScoreProxy === true,
+      semanticSimilarity: modelAvailability.semanticSimilarity === true,
+      resumeCategory: modelAvailability.resumeCategory === true,
+      skillDictionary: modelAvailability.skillDictionary === true,
+    },
     careerGuidance: rawGuidance && typeof rawGuidance === 'object' ? normalizeGuidance(rawGuidance) : null,
   };
 }

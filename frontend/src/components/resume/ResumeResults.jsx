@@ -32,6 +32,121 @@ function EvidenceList({ items, emptyText, evidenceKey = 'jobDescriptionEvidence'
   );
 }
 
+function StudentScoreCard({ title, value, description, detail, checks = [] }) {
+  const hasScore = typeof value === 'number';
+
+  return (
+    <article className="resume-guidance-section resume-score-summary__card">
+      <div className="resume-score-summary__card-heading">
+        <h4>{title}</h4>
+        <strong>{hasScore ? `${Math.round(value)}%` : 'N/A'}</strong>
+      </div>
+      {hasScore && (
+        <div className="resume-score-summary__track" role="meter" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+          <span style={{ width: `${value}%` }} />
+        </div>
+      )}
+      <p>{description}</p>
+      {detail && <small className="resume-score-summary__detail">{detail}</small>}
+      {checks.length > 0 && (
+        <details className="resume-score-summary__checks">
+          <summary>View the {checks.length} resume section checks</summary>
+          <ul className="resume-quality-checks">
+            {checks.map((item) => (
+              <li className={item.found ? 'is-found' : 'is-missing'} key={item.key}>
+                <span aria-hidden="true">{item.found ? '\u2713' : '\u2022'}</span>
+                <span>{item.label}<small>{item.found ? `+${item.weight} points` : 'Not detected'}</small></span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </article>
+  );
+}
+
+function SeparateScoreSummary({ analysis }) {
+  const checks = analysis.resumeQualityChecks || [];
+  const hasStudentScores = [
+    analysis.resumeQualityScore,
+    analysis.jobMatchScore,
+    analysis.skillReadinessScore,
+  ].some((value) => typeof value === 'number') || checks.length > 0;
+  const atsScore = analysis.atsScoreProxy;
+  const atsAvailable = analysis.modelAvailability?.atsScoreProxy === true;
+  const atsValueOutOfRange = typeof atsScore === 'number' && (atsScore < 0 || atsScore > 100);
+
+  return (
+    <>
+      <section className="resume-score-summary" aria-labelledby="resume-separate-scores-heading">
+        <div className="resume-score-summary__heading">
+          <div>
+            <p className="resume-eyebrow">Separate measures</p>
+            <h3 id="resume-separate-scores-heading">Three student scores</h3>
+          </div>
+          <p>Each score answers a different question. They are not combined into one ATS score.</p>
+        </div>
+        <div className="resume-score-summary__grid">
+          <StudentScoreCard
+            title="Resume Quality"
+            value={analysis.resumeQualityScore}
+            description="Checks for contact details and common resume sections. It does not judge writing quality or visual design."
+            checks={checks}
+          />
+          <StudentScoreCard
+            title="Job Match"
+            value={analysis.jobMatchScore}
+            description="How many skills detected in the job description were also found in your resume."
+            detail={analysis.targetSkillCount > 0
+              ? `${analysis.jobMatchMatchedSkillCount} of ${analysis.targetSkillCount} detected job skills found in the resume.`
+              : 'No job-description skills were detected, so a skill-match percentage is unavailable.'}
+          />
+          <StudentScoreCard
+            title="Skill Readiness"
+            value={analysis.skillReadinessScore}
+            description="Checks whether job skills also have evidence under Projects or Experience."
+            detail={analysis.targetSkillCount > 0
+              ? `${analysis.practicalEvidenceSkillCount} of ${analysis.targetSkillCount} detected job skills have practical-section evidence.`
+              : 'No job-description skills were detected, so a readiness percentage is unavailable.'}
+          />
+        </div>
+        {!hasStudentScores && (
+          <p className="resume-score-summary__legacy-note">
+            These scores were not saved with this older analysis. Re-analyze the resume to calculate them.
+          </p>
+        )}
+        <p className="resume-evidence-note">
+          These values show text evidence, not verified ability. The broader Job Suitability result below is calculated separately.
+        </p>
+      </section>
+
+      <section className="resume-ats-proxy" aria-labelledby="resume-ats-proxy-heading">
+        <div className="resume-ats-proxy__heading">
+          <div>
+            <p className="resume-eyebrow">Separate research-model output</p>
+            <h3 id="resume-ats-proxy-heading">ATS score proxy</h3>
+          </div>
+          <strong>{typeof atsScore === 'number' ? `${atsScore.toFixed(1)} points` : 'N/A'}</strong>
+        </div>
+        <p>
+          Estimated from resume text alone on the source dataset's ATS-score scale. It does not compare this resume with the supplied job description and is not a hiring probability.
+        </p>
+        {typeof atsScore === 'number' ? (
+          <small>
+            Treat as a rough estimate: saved validation MAE is about 19.6 points. {atsValueOutOfRange ? 'This prediction is outside the dataset scale, so the model has extrapolated for this resume.' : ''}
+          </small>
+        ) : (
+          <small>
+            {hasStudentScores && !atsAvailable
+              ? 'The ATS model artifact or its prediction was unavailable; the other three scores and job guidance can still work.'
+              : 'This older analysis has no saved ATS estimate. Re-analyze the resume to check current model availability.'}
+          </small>
+        )}
+      </section>
+    </>
+  );
+}
+
 function ResumeResults({
   analysis,
   isStale,
@@ -74,6 +189,8 @@ function ResumeResults({
         </div>
       )}
       {actionMessage && <p className="resume-action-message" role="status">{actionMessage}</p>}
+
+      <SeparateScoreSummary analysis={analysis} />
 
       {!hasGuidance ? (
         <article className="resume-guidance-legacy" role="status">

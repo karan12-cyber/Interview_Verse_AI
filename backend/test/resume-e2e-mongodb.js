@@ -63,9 +63,23 @@ async function main() {
     assert.equal(stored.jobSuitabilityScore, stored.careerGuidance.jobSuitability.score);
     assert.equal(stored.jobSuitabilityStatus, stored.careerGuidance.jobSuitability.status);
     assert.ok(stored.jobSuitabilityScore === null || (stored.jobSuitabilityScore >= 0 && stored.jobSuitabilityScore <= 100));
-    for (const field of ['resumeQualityScore', 'jobMatchScore', 'skillReadinessScore', 'atsScoreProxy', 'semanticSimilarity']) {
-      assert.equal(stored[field], null, `${field} must not be populated for new job suitability analyses.`);
-    }
+    assert.ok(stored.resumeQualityScore >= 0 && stored.resumeQualityScore <= 100);
+    assert.equal(stored.resumeQualityChecks.length, 8);
+    assert.ok(stored.targetSkillCount >= 0);
+    assert.ok(stored.practicalEvidenceSkillCount <= stored.targetSkillCount);
+    assert.equal(
+      stored.jobMatchScore === null,
+      stored.targetSkillCount === 0,
+      'Job Match is present only when the JD contains detectable skills.',
+    );
+    assert.equal(
+      stored.skillReadinessScore === null,
+      stored.targetSkillCount === 0,
+      'Skill Readiness is present only when the JD contains detectable skills.',
+    );
+    assert.equal(stored.atsScoreProxy === null, !stored.modelAvailability.atsScoreProxy);
+    assert.equal(stored.semanticSimilarity === null, !stored.modelAvailability.semanticSimilarity);
+    assert.equal(stored.resumeCategory === null, !stored.modelAvailability.resumeCategory);
     assert.equal(stored.resumeText, undefined);
     assert.equal(stored.jobDescription, undefined);
     assert.equal(stored.filePath, undefined);

@@ -507,11 +507,16 @@ test('resume analysis authenticates, forwards a bounded upload, and stores only 
   assert.equal(created.scoreSource, 'none');
   assert.equal(created.jobSuitabilityScore, created.careerGuidance.jobSuitability.score);
   assert.equal(created.jobSuitabilityStatus, created.careerGuidance.jobSuitability.status);
-  assert.equal(created.atsScoreProxy, null);
-  assert.equal(created.semanticSimilarity, null);
-  assert.equal(created.resumeQualityScore, null);
-  assert.equal(created.jobMatchScore, null);
-  assert.equal(created.skillReadinessScore, null);
+  assert.equal(created.resumeQualityScore, 75);
+  assert.deepEqual(created.resumeQualityChecks, [{ key: 'contact', label: 'Contact information', found: true, weight: 20 }]);
+  assert.equal(created.jobMatchScore, 50);
+  assert.equal(created.jobMatchMatchedSkillCount, 1);
+  assert.equal(created.targetSkillCount, 2);
+  assert.equal(created.skillReadinessScore, 0);
+  assert.equal(created.practicalEvidenceSkillCount, 0);
+  assert.equal(created.atsScoreProxy, 42.5);
+  assert.equal(created.semanticSimilarity, 0.65);
+  assert.equal(created.resumeCategory, 'Data Science');
   assert.equal(created.resumeText, undefined);
   assert.equal(created.jobDescription, undefined);
   assert.equal(created.filePath, undefined);
@@ -520,11 +525,19 @@ test('resume analysis authenticates, forwards a bounded upload, and stores only 
   assert.equal(result.body.data.jobSuitabilityScore, created.jobSuitabilityScore);
   assert.equal(result.body.data.careerGuidance.jobSuitability.score, created.jobSuitabilityScore);
   assert.equal(result.body.data.careerGuidance.jobSuitability.status, created.jobSuitabilityStatus);
-  assert.equal(result.body.data.atsScoreProxy, undefined);
-  assert.equal(result.body.data.semanticSimilarity, undefined);
-  assert.equal(result.body.data.resumeQualityScore, undefined);
-  assert.equal(result.body.data.jobMatchScore, undefined);
-  assert.equal(result.body.data.skillReadinessScore, undefined);
+  assert.equal(result.body.data.atsScoreProxy, 42.5);
+  assert.equal(result.body.data.semanticSimilarity, 0.65);
+  assert.equal(result.body.data.resumeQualityScore, 75);
+  assert.deepEqual(result.body.data.resumeQualityChecks, [{ key: 'contact', label: 'Contact information', found: true, weight: 20 }]);
+  assert.equal(result.body.data.jobMatchScore, 50);
+  assert.equal(result.body.data.jobMatchMatchedSkillCount, 1);
+  assert.equal(result.body.data.targetSkillCount, 2);
+  assert.equal(result.body.data.skillReadinessScore, 0);
+  assert.equal(result.body.data.practicalEvidenceSkillCount, 0);
+  assert.equal(result.body.data.resumeCategory, 'Data Science');
+  assert.equal(result.body.data.modelAvailability.atsScoreProxy, true);
+  assert.equal(result.body.data.modelAvailability.semanticSimilarity, true);
+  assert.equal(result.body.data.modelAvailability.resumeCategory, true);
   assert.equal(JSON.stringify(result.body).includes('TEST RESUME'), false);
 
   if (!useRealResumeAnalyzer) {
@@ -545,7 +558,10 @@ test('resume analysis authenticates, forwards a bounded upload, and stores only 
   assert.equal(detail.status, 200);
   assert.equal(detail.body.data.jobSuitabilityScore, created.jobSuitabilityScore);
   assert.equal(detail.body.data.careerGuidance.jobSuitability.status, created.jobSuitabilityStatus);
-  assert.equal(detail.body.data.atsScoreProxy, undefined);
+  assert.equal(detail.body.data.atsScoreProxy, 42.5);
+  assert.equal(detail.body.data.resumeQualityScore, 75);
+  assert.equal(detail.body.data.jobMatchScore, 50);
+  assert.equal(detail.body.data.skillReadinessScore, 0);
   assert.equal(JSON.stringify(detail.body).includes('TEST RESUME'), false);
 
   const reportRequestsBefore = upstreamCapture.reportRequests;
@@ -562,6 +578,10 @@ test('resume analysis authenticates, forwards a bounded upload, and stores only 
   if (!useRealResumeAnalyzer) {
     assert.equal(upstreamCapture.authorization, process.env.RESUME_ANALYZER_SERVICE_TOKEN);
     assert.equal(upstreamCapture.reportBody?.careerGuidance?.jobSuitability?.score, created.jobSuitabilityScore);
+    assert.equal(upstreamCapture.reportBody?.scores?.resumeQualityScore, 75);
+    assert.equal(upstreamCapture.reportBody?.scores?.jobMatchScore, 50);
+    assert.equal(upstreamCapture.reportBody?.scores?.skillReadinessScore, 0);
+    assert.equal(upstreamCapture.reportBody?.scores?.atsScoreProxy, 42.5);
   }
 
   const privateId = new mongoose.Types.ObjectId();

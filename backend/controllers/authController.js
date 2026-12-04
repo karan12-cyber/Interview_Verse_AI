@@ -29,6 +29,29 @@ const PROFILE_FIELD_LIMITS = {
 };
 const EXPERIENCE_LEVELS = new Set(['', 'entry', 'mid', 'senior']);
 
+function isDatabaseUnavailable(error) {
+  const name = String(error && error.name || '').toLowerCase();
+  const code = String(error && error.code || '').toLowerCase();
+  const message = String(error && error.message || '').toLowerCase();
+  return (
+    name.includes('mongoserverselection') ||
+    name.includes('mongonetwork') ||
+    code === 'econnrefused' ||
+    code === 'enotfound' ||
+    code === 'eai_again' ||
+    /server selection timed out|buffering timed out|querysrv|topology.*closed/.test(message)
+  );
+}
+
+function sendDatabaseUnavailable(res, error) {
+  if (!isDatabaseUnavailable(error)) return false;
+  res.status(503).json({
+    success: false,
+    message: 'The authentication database is unreachable. Check MongoDB Atlas cluster status, DNS/network access, and the Atlas IP access list, then retry.',
+  });
+  return true;
+}
+
 function getFrontendUrl() {
   return (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
 }
@@ -177,6 +200,7 @@ async function register(req, res) {
         message: 'An account with this email address already exists.',
       });
     }
+    if (sendDatabaseUnavailable(res, err)) return;
     return res.status(500).json({
       success: false,
       message: 'Registration failed due to a server error.',
@@ -293,6 +317,7 @@ async function verifyOtp(req, res) {
         message: 'Authentication is not configured on this server. Set JWT_SECRET and JWT_REFRESH_SECRET in backend/.env, then restart the backend.',
       });
     }
+    if (sendDatabaseUnavailable(res, err)) return;
     return res.status(500).json({
       success: false,
       message: 'OTP verification failed due to a server error.',
@@ -377,6 +402,7 @@ async function resendOtp(req, res) {
         : `A new 6-digit verification code has been sent to ${user.email}.`,
     }, otp));
   } catch (err) {
+    if (sendDatabaseUnavailable(res, err)) return;
     const status = err.code === 'EMAIL_NOT_CONFIGURED' ? 503 : 500;
     return res.status(status).json({
       success: false,
@@ -458,6 +484,7 @@ async function login(req, res) {
       user: user.toSafeObject(),
     });
   } catch (err) {
+    if (sendDatabaseUnavailable(res, err)) return;
     return res.status(500).json({
       success: false,
       message: 'Login failed due to a server error.',
@@ -515,6 +542,7 @@ async function refreshToken(req, res) {
       user: user.toSafeObject(),
     });
   } catch (err) {
+    if (sendDatabaseUnavailable(res, err)) return;
     clearRefreshCookie(res);
     return res.status(401).json({
       success: false,
@@ -779,6 +807,7 @@ async function forgotPassword(req, res) {
       message: 'If an account with that email exists, password reset instructions have been sent.',
     });
   } catch (err) {
+    if (sendDatabaseUnavailable(res, err)) return;
     return res.status(500).json({
       success: false,
       message: 'Failed to process password reset request.',
@@ -843,6 +872,7 @@ async function resetPassword(req, res) {
       message: 'Your password has been reset successfully. You can now sign in.',
     });
   } catch (err) {
+    if (sendDatabaseUnavailable(res, err)) return;
     return res.status(500).json({
       success: false,
       message: 'Failed to reset password.',

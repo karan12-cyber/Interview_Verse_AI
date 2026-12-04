@@ -179,7 +179,14 @@ async def create_resume_report(request: Request) -> Response:
     safe_base = PurePosixPath(file_name.replace("\\", "/")).stem
     safe_base = re.sub(r"[^A-Za-z0-9._-]+", "-", safe_base).strip(".-_") or "resume"
     analyzed_at = payload.get("analyzedAt")
-    pdf = await run_in_threadpool(build_resume_report_pdf, safe_base, payload["careerGuidance"], str(analyzed_at) if analyzed_at else None)
+    scores = payload.get("scores") if isinstance(payload.get("scores"), dict) else None
+    pdf = await run_in_threadpool(
+        build_resume_report_pdf,
+        safe_base,
+        payload["careerGuidance"],
+        str(analyzed_at) if analyzed_at else None,
+        scores,
+    )
     return Response(
         content=pdf,
         media_type="application/pdf",
