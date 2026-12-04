@@ -6,25 +6,18 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-6);
-  align-items: stretch;
-}
-
-.reason-card-reveal {
-  height: 100%;
 }
 
 .reason-card {
-  height: 100%;
   padding: var(--space-6);
   background: var(--color-bg-white);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  transition: transform 240ms ease, box-shadow 240ms ease, border-color 240ms ease;
+  transition: box-shadow 240ms ease, border-color 240ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .reason-card:hover {
-    transform: translateY(-2px);
     border-color: #cbd9eb;
     box-shadow: var(--shadow-md);
   }
@@ -40,11 +33,11 @@
   background: rgba(59, 130, 246, 0.08);
   color: var(--color-accent);
   margin-bottom: var(--space-4);
-  transition: transform 240ms ease;
+  transition: transform 220ms ease;
 }
 
 .reason-card:hover .reason-card__icon {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
 .reason-card__title {

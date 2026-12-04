@@ -1,7 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import Button from '../common/Button';
+import interviewVerseLogo from '../../assets/InterviewVerse AI Logo.png';
 import './Navbar.css';
 
 const NAV_LINKS = [
@@ -14,8 +16,9 @@ const NAV_LINKS = [
 function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const mobileToggleRef = useRef(null);
-  const mobileMenuRef = useRef(null);
+  const [activeSection, setActiveSection] = useState('#home');
+  const prefersReducedMotion = useReducedMotion();
+  const reduceMotion = prefersReducedMotion === true;
 
   useEffect(() => {
     const handleScroll = () => {
@@ -25,43 +28,36 @@ function Navbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  /* Lock body scroll and support Escape while the mobile menu is open. */
   useEffect(() => {
-    if (!isMobileOpen) return undefined;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
 
-    const previousOverflow = document.body.style.overflow;
-    const getFocusableItems = () => Array.from(
-      mobileMenuRef.current?.querySelectorAll('a[href], button:not([disabled])') || []
-    );
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setIsMobileOpen(false);
-        mobileToggleRef.current?.focus();
-        return;
-      }
+    const visibleSections = new Map();
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          visibleSections.set(entry.target.id, entry.intersectionRatio);
+        } else {
+          visibleSections.delete(entry.target.id);
+        }
+      });
 
-      if (event.key !== 'Tab') return;
-      const focusableItems = getFocusableItems();
-      const firstItem = focusableItems[0];
-      const lastItem = focusableItems[focusableItems.length - 1];
-      if (!firstItem || !lastItem) return;
+      const activeEntry = [...visibleSections.entries()]
+        .sort((first, second) => second[1] - first[1])[0];
+      if (activeEntry) setActiveSection(`#${activeEntry[0]}`);
+    }, { rootMargin: '-130px 0px -130px 0px', threshold: [0, 0.1, 0.25, 0.5] });
 
-      if (event.shiftKey && document.activeElement === firstItem) {
-        event.preventDefault();
-        lastItem.focus();
-      } else if (!event.shiftKey && document.activeElement === lastItem) {
-        event.preventDefault();
-        firstItem.focus();
-      }
-    };
+    NAV_LINKS.forEach(({ href }) => {
+      const section = document.querySelector(href);
+      if (section) observer.observe(section);
+    });
 
-    document.body.style.overflow = 'hidden';
-    getFocusableItems()[0]?.focus();
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
+    return () => observer.disconnect();
+  }, []);
+
+  /* Lock body scroll when mobile menu is open */
+  useEffect(() => {
+    document.body.style.overflow = isMobileOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
   }, [isMobileOpen]);
 
   const closeMobile = () => setIsMobileOpen(false);
@@ -71,14 +67,18 @@ function Navbar() {
       <div className="container navbar__inner">
         {/* Brand */}
         <Link to="/" className="navbar__brand" onClick={closeMobile}>
-          <span className="navbar__logo-icon" aria-hidden="true">IV</span>
-          <span className="navbar__logo-text">InterviewVerse AI</span>
+          <img className="navbar__logo" src={interviewVerseLogo} alt="InterviewVerse AI" />
         </Link>
 
         {/* Desktop Navigation */}
         <nav className="navbar__nav" aria-label="Main navigation">
           {NAV_LINKS.map((link) => (
-            <a key={link.href} href={link.href} className="navbar__link">
+            <a
+              key={link.href}
+              href={link.href}
+              className="navbar__link"
+              aria-current={activeSection === link.href ? 'location' : undefined}
+            >
               {link.label}
             </a>
           ))}
@@ -89,8 +89,8 @@ function Navbar() {
           <Button variant="ghost" size="sm" to="/login">
             Log In
           </Button>
-          <Button variant="primary" size="sm" to="/register">
-            Get Started
+          <Button variant="primary" size="sm" to="/register" className="btn--shine navbar__get-started">
+            <span className="btn__shine-label">Get Started</span>
           </Button>
         </div>
 
@@ -98,25 +98,34 @@ function Navbar() {
         <button
           type="button"
           className="navbar__toggle"
-          ref={mobileToggleRef}
           onClick={() => setIsMobileOpen(!isMobileOpen)}
           aria-label={isMobileOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={isMobileOpen}
           aria-controls={isMobileOpen ? 'mobile-navigation' : undefined}
         >
-          {isMobileOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+          {isMobileOpen ? <X size={24} /> : <Menu size={24} />}
         </button>
       </div>
 
       {/* Mobile Menu */}
-      {isMobileOpen && (
-        <div className="navbar__mobile" id="mobile-navigation" ref={mobileMenuRef}>
+      <AnimatePresence initial={false}>
+        {isMobileOpen && (
+        <motion.div
+          key="mobile-navigation"
+          className="navbar__mobile"
+          id="mobile-navigation"
+          initial={reduceMotion ? false : { opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.2, 0.65, 0.3, 1] }}
+        >
           <nav className="navbar__mobile-nav" aria-label="Mobile navigation">
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
-                className="navbar__mobile-link"
+                className={`navbar__mobile-link${activeSection === link.href ? ' navbar__mobile-link--active' : ''}`}
+                aria-current={activeSection === link.href ? 'location' : undefined}
                 onClick={closeMobile}
               >
                 {link.label}
@@ -127,12 +136,13 @@ function Navbar() {
             <Button variant="outline" size="md" to="/login" onClick={closeMobile}>
               Log In
             </Button>
-            <Button variant="primary" size="md" to="/register" onClick={closeMobile}>
-              Get Started
+            <Button variant="primary" size="md" to="/register" onClick={closeMobile} className="btn--shine navbar__get-started">
+              <span className="btn__shine-label">Get Started</span>
             </Button>
           </div>
-        </div>
-      )}
+        </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

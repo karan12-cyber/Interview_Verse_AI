@@ -5,30 +5,23 @@
 .how-it-works__steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-5);
+  gap: var(--space-8);
   position: relative;
-}
-
-.step-reveal {
-  height: 100%;
 }
 
 /* Each step */
 .step {
-  height: 100%;
   text-align: center;
   position: relative;
-  padding: var(--space-6) var(--space-5);
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  transition: border-color 240ms ease, background-color 240ms ease, transform 240ms ease;
+  padding: var(--space-6);
+  transition: border-color 240ms ease, background-color 240ms ease, box-shadow 240ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .step:hover {
-    transform: translateY(-2px);
     border-color: var(--color-border);
     background: #fff;
+    box-shadow: 0 8px 20px -18px rgba(23, 37, 84, .45);
   }
 }
 
@@ -38,8 +31,6 @@
 
 /* Step number */
 .step__number {
-  position: relative;
-  z-index: 1;
   font-size: var(--text-xs);
   font-weight: var(--font-bold);
   color: var(--color-accent);
@@ -47,10 +38,19 @@
   margin-bottom: var(--space-4);
 }
 
+.step.reveal--visible .step__number {
+  animation: step-number-enter 420ms cubic-bezier(.2, .65, .3, 1) both;
+}
+
+@keyframes step-number-enter {
+  from { opacity: .35; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* Icon */
 .step__icon {
   position: relative;
-  z-index: 1;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -60,11 +60,31 @@
   background: rgba(59, 130, 246, 0.08);
   color: var(--color-accent);
   margin: 0 auto var(--space-5);
+  transition: transform 240ms cubic-bezier(.2, .65, .3, 1), box-shadow 240ms ease;
+}
+
+.step__icon::before {
+  position: absolute;
+  z-index: -1;
+  inset: -7px;
+  border: 1px solid rgba(59, 130, 246, .15);
+  border-radius: inherit;
+  content: '';
+  opacity: 0;
+  transform: scale(.86);
+  transition: opacity 560ms ease, transform 620ms cubic-bezier(.2, .65, .3, 1);
+}
+
+.step.reveal--visible .step__icon::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.step:hover .step__icon {
+  transform: translateY(-2px);
 }
 
 .step__title {
-  position: relative;
-  z-index: 1;
   font-size: var(--text-xl);
   font-weight: var(--font-semibold);
   color: var(--color-primary);
@@ -72,8 +92,6 @@
 }
 
 .step__description {
-  position: relative;
-  z-index: 1;
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
   line-height: var(--leading-relaxed);
@@ -86,13 +104,29 @@
   .step__connector {
     display: block;
     position: absolute;
-    z-index: 0;
-    top: 91px;
-    left: calc(50% + 44px);
-    width: calc(100% - 65px);
-    height: 1px;
-    background: linear-gradient(90deg, #bfd0e4, #e2e8f0);
-    pointer-events: none;
+    top: calc(var(--space-6) + 12px + 32px); /* align with icon center */
+    left: calc(50% + 48px);
+    width: calc(100% - 48px);
+    height: 2px;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--color-border) 0,
+      var(--color-border) 6px,
+      transparent 6px,
+      transparent 12px
+    );
+    opacity: 0;
+    transform: scaleX(.84);
+    transform-origin: left center;
+    transition: opacity 620ms ease, transform 720ms cubic-bezier(.2, .65, .3, 1);
+  }
+
+  .step:nth-child(1) .step__connector { transition-delay: 120ms; }
+  .step:nth-child(2) .step__connector { transition-delay: 420ms; }
+
+  .step.reveal--visible .step__connector {
+    opacity: 1;
+    transform: scaleX(1);
   }
 }
 

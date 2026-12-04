@@ -31,29 +31,36 @@ function HowItWorks() {
   return (
     <section className="how-it-works section" id="how-it-works">
       <div className="container">
-        <SectionHeading
-          label="How It Works"
-          title="Start Preparing in Three Simple Steps"
-          subtitle="InterviewVerse AI makes interview preparation structured, personalized and easy to follow."
-        />
+        <Reveal>
+          <SectionHeading
+            label="How It Works"
+            title="Start Preparing in Three Simple Steps"
+            subtitle="InterviewVerse AI makes interview preparation structured, personalized and easy to follow."
+          />
+        </Reveal>
 
         <div className="how-it-works__steps">
           {STEPS.map((step, index) => {
             const StepIcon = step.icon;
             return (
-              <Reveal key={step.number} className="step-reveal" delay={index * 80}>
-                <article className="step">
-                  {index < STEPS.length - 1 && (
-                    <div className="step__connector" aria-hidden="true" />
-                  )}
+              <Reveal
+                key={step.number}
+                className="step"
+                delay={index * 95}
+                hoverY={-2}
+                direction="bottom"
+              >
+                {/* Connector line (between steps) */}
+                {index < STEPS.length - 1 && (
+                  <div className="step__connector" aria-hidden="true" />
+                )}
 
-                  <div className="step__number">{step.number}</div>
-                  <div className="step__icon">
-                    <StepIcon size={26} aria-hidden="true" />
-                  </div>
-                  <h3 className="step__title">{step.title}</h3>
-                  <p className="step__description">{step.description}</p>
-                </article>
+                <div className="step__number">{step.number}</div>
+                <div className="step__icon">
+                  <StepIcon size={28} aria-hidden="true" />
+                </div>
+                <h3 className="step__title">{step.title}</h3>
+                <p className="step__description">{step.description}</p>
               </Reveal>
             );
           })}

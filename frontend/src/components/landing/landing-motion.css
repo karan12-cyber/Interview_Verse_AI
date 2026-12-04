@@ -9,18 +9,80 @@ html {
   scroll-margin-top: calc(var(--navbar-height) + var(--space-4));
 }
 
-.reveal {
-  opacity: 0;
-  transform: translateY(14px);
-  transition:
-    opacity 560ms cubic-bezier(.2, .65, .3, 1),
-    transform 560ms cubic-bezier(.2, .65, .3, 1);
-  transition-delay: var(--reveal-delay, 0ms);
+.pointer-tilt {
+  transform-style: preserve-3d;
+  rotate: var(--tilt-axis-x, 1) var(--tilt-axis-y, 0) 0 var(--tilt-angle, 0deg);
+  transition: rotate 260ms cubic-bezier(.2, .65, .3, 1);
 }
 
-.reveal--visible {
+.cursor-glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.cursor-glow::after {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    330px circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+    rgba(59, 130, 246, .085),
+    transparent 72%
+  );
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease;
+}
+
+.cursor-glow.pointer-active::after {
   opacity: 1;
-  transform: translateY(0);
+}
+
+.cursor-glow > * {
+  position: relative;
+  z-index: 1;
+}
+
+.btn--shine {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.btn--shine::after {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    105deg,
+    transparent 28%,
+    rgba(255, 255, 255, .32) 48%,
+    rgba(255, 255, 255, .08) 58%,
+    transparent 74%
+  );
+  content: '';
+  pointer-events: none;
+  transform: translateX(-110%);
+  transition: transform 620ms cubic-bezier(.2, .65, .3, 1);
+}
+
+.btn--shine:hover::after,
+.btn--shine:focus-visible::after {
+  transform: translateX(110%);
+}
+
+.btn__shine-label,
+.btn--shine svg {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes dashboard-row-enter {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -28,40 +90,91 @@ html {
     scroll-behavior: auto;
   }
 
-  .reveal,
-  .reveal--visible {
+  .hero__ambient,
+  .hero__preview,
+  .hero__content > *:not(.hero__title),
+  .hero__title-word,
+  .hero__title-accent,
+  .hero__visual.reveal--visible .preview__activity-item,
+  .product-preview__wrapper.reveal--visible .pp-activity__item,
+  .feature-card.reveal--visible .feature-card__highlight,
+  .step.reveal--visible .step__number {
     opacity: 1;
+    animation: none;
     transform: none;
-    transition: none;
+    translate: none;
+    background-position: 0 0;
   }
 
   .hero__badge-dot {
     animation: none;
   }
 
+  .hero__actions .btn--primary svg,
+  .hero__preview,
+  .preview__score-card,
+  .preview__score-fill,
+  .preview__activity-item,
+  .pp-stat,
+  .pp-skill__fill,
+  .pp-activity__item,
+  .pp-chart__bar-fill,
   .feature-card,
   .feature-card__icon,
   .reason-card,
   .reason-card__icon,
   .step,
-  .hero__preview,
-  .pp-stat,
-  .btn,
+  .step__icon,
+  .step__connector,
   .navbar,
   .navbar__link,
+  .navbar__link::after,
   .navbar__mobile-link,
-  .pp-skill__track > span {
+  .navbar__mobile,
+  .btn,
+  .pointer-tilt,
+  .cursor-glow::after,
+  .btn--shine::after,
+  .step__icon::before {
     transition: none;
   }
 
+  .hero__preview:hover,
+  .preview__score-card:hover,
+  .pp-stat:hover,
   .feature-card:hover,
   .feature-card:hover .feature-card__icon,
   .reason-card:hover,
   .reason-card:hover .reason-card__icon,
   .step:hover,
-  .hero__preview:hover,
-  .pp-stat:hover {
+  .step:hover .step__icon,
+  .preview__activity-item:hover,
+  .pp-activity__item:hover {
     transform: none;
+  }
+
+  .hero__actions .btn:hover,
+  .navbar .btn:hover,
+  .cta .btn:hover {
+    transform: none;
+  }
+
+  .hero__actions .btn--primary:hover svg {
+    transform: none;
+  }
+
+  .btn--shine:hover::after,
+  .btn--shine:focus-visible::after {
+    transform: translateX(-110%);
+  }
+
+  .hero__visual.reveal--visible .preview__score-fill {
+    transition: none;
+  }
+
+  .product-preview__wrapper.reveal--visible .pp-skill__fill,
+  .product-preview__wrapper.reveal--visible .pp-chart__bar-fill {
+    transition: none;
   }
 
   .navbar__mobile {

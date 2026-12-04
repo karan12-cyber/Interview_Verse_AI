@@ -53,24 +53,29 @@ function WhyChooseUs() {
   return (
     <section className="why-choose section" id="about">
       <div className="container">
-        <SectionHeading
-          label="Why InterviewVerse AI"
-          title="Built to Help You Succeed"
-          subtitle="InterviewVerse AI brings together the tools and insights you need for focused, effective interview preparation."
-        />
+        <Reveal>
+          <SectionHeading
+            label="Why InterviewVerse AI"
+            title="Built to Help You Succeed"
+            subtitle="InterviewVerse AI brings together the tools and insights you need for focused, effective interview preparation."
+          />
+        </Reveal>
 
         <div className="why-choose__grid">
           {REASONS.map((reason, index) => {
             const ReasonIcon = reason.icon;
             return (
-              <Reveal key={reason.title} className="reason-card-reveal" delay={(index % 3) * 60}>
-                <article className="reason-card">
-                  <div className="reason-card__icon">
-                    <ReasonIcon size={22} aria-hidden="true" />
-                  </div>
-                  <h3 className="reason-card__title">{reason.title}</h3>
-                  <p className="reason-card__desc">{reason.description}</p>
-                </article>
+              <Reveal
+                key={reason.title}
+                className="reason-card"
+                delay={(index % 3) * 60}
+                hoverY={-2}
+              >
+                <div className="reason-card__icon">
+                  <ReasonIcon size={22} aria-hidden="true" />
+                </div>
+                <h3 className="reason-card__title">{reason.title}</h3>
+                <p className="reason-card__desc">{reason.description}</p>
               </Reveal>
             );
           })}

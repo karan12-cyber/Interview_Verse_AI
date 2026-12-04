@@ -29,29 +29,17 @@
 .navbar__brand {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  font-weight: var(--font-bold);
-  font-size: var(--text-lg);
   color: var(--color-primary);
   flex-shrink: 0;
 }
 
-.navbar__logo-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-accent) 100%);
-  color: #FFFFFF;
-  font-size: var(--text-sm);
-  font-weight: var(--font-bold);
-  letter-spacing: -0.02em;
-}
-
-.navbar__logo-text {
-  color: var(--color-primary);
+.navbar__logo {
+  display: block;
+  width: min(216px, calc(100vw - 128px));
+  height: var(--navbar-height);
+  flex: 0 0 auto;
+  object-fit: contain;
+  object-position: left center;
 }
 
 /* Desktop Nav */
@@ -71,9 +59,29 @@
   transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.navbar__link:hover {
+.navbar__link::after {
+  position: absolute;
+  right: var(--space-3);
+  bottom: 3px;
+  left: var(--space-3);
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  content: '';
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 220ms cubic-bezier(.2, .65, .3, 1);
+}
+
+.navbar__link:hover,
+.navbar__link[aria-current='location'] {
   color: var(--color-text);
   background-color: var(--color-border-light);
+}
+
+.navbar__link:hover::after,
+.navbar__link[aria-current='location']::after {
+  transform: scaleX(1);
 }
 
 .navbar__link:focus-visible,
@@ -88,6 +96,11 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.navbar__actions .btn:hover,
+.navbar__mobile-actions .btn:hover {
+  transform: translateY(-1px);
 }
 
 /* Mobile Toggle */
@@ -121,21 +134,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  animation: mobileSlideIn 200ms ease-out;
   z-index: 999;
   overflow-y: auto;
-  box-shadow: 0 18px 30px -26px rgba(15, 23, 42, .32);
-}
-
-@keyframes mobileSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .navbar__mobile-nav {
@@ -154,6 +154,11 @@
 }
 
 .navbar__mobile-link:hover {
+  background-color: var(--color-border-light);
+}
+
+.navbar__mobile-link--active {
+  color: var(--color-accent-dark, var(--color-accent));
   background-color: var(--color-border-light);
 }
 

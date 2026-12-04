@@ -59,11 +59,13 @@ function FeatureSection() {
   return (
     <section className="features section" id="features">
       <div className="container">
-        <SectionHeading
-          label="Core Features"
-          title="Everything You Need to Prepare"
-          subtitle="A complete set of AI-powered tools designed to help you practice, improve and track your interview preparation."
-        />
+        <Reveal>
+          <SectionHeading
+            label="Core Features"
+            title="Everything You Need to Prepare"
+            subtitle="A complete set of AI-powered tools designed to help you practice, improve and track your interview preparation."
+          />
+        </Reveal>
 
         <div className="features__grid">
           {FEATURES.map((feature, index) => {
@@ -71,27 +73,30 @@ function FeatureSection() {
             return (
               <Reveal
                 key={feature.id}
-                className="feature-card-reveal"
-                delay={index * 70}
+                className={`feature-card feature-card--${feature.accent}`}
+                delay={index * 75}
+                hoverY={-3}
+                direction={['left', 'bottom', 'right'][index]}
+                tilt
+                cursorGlow
+                maxTilt={1.35}
               >
-                <article className={`feature-card feature-card--${feature.accent}`}>
-                  <div className={`feature-card__icon feature-card__icon--${feature.accent}`}>
-                    <FeatureIcon size={24} aria-hidden="true" />
-                  </div>
-                  <h3 className="feature-card__title">{feature.title}</h3>
-                  <p className="feature-card__desc">{feature.description}</p>
-                  <div className="feature-card__highlights">
-                    {feature.highlights.map((h) => {
-                      const HIcon = h.icon;
-                      return (
-                        <div key={h.text} className="feature-card__highlight">
-                          <HIcon size={15} className="feature-card__highlight-icon" aria-hidden="true" />
-                          <span>{h.text}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </article>
+                <div className={`feature-card__icon feature-card__icon--${feature.accent}`}>
+                  <FeatureIcon size={24} aria-hidden="true" />
+                </div>
+                <h3 className="feature-card__title">{feature.title}</h3>
+                <p className="feature-card__desc">{feature.description}</p>
+                <div className="feature-card__highlights">
+                  {feature.highlights.map((h) => {
+                    const HIcon = h.icon;
+                    return (
+                      <div key={h.text} className="feature-card__highlight">
+                        <HIcon size={15} className="feature-card__highlight-icon" aria-hidden="true" />
+                        <span>{h.text}</span>
+                      </div>
+                    );
+                  })}
+                </div>
               </Reveal>
             );
           })}
